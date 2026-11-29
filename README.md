@@ -1,6 +1,5 @@
 # WebGraphy
 
-[![Live](https://img.shields.io/badge/Live-app-brightgreen)](https://webgraphy.krisperapps.de/)
 [![CI](https://github.com/michaelkrisper/webgraphy/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/michaelkrisper/webgraphy/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/github/v/tag/michaelkrisper/webgraphy?sort=semver&label=version)](https://github.com/michaelkrisper/webgraphy/releases)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -12,8 +11,6 @@ millions of points with WebGL2 and stays responsive while you pan and zoom.
 There is no backend: your files are parsed, stored and rendered locally and
 never leave the browser. It installs as a PWA and works offline.
 The user interface is in English.
-
-**Open it:** <https://webgraphy.krisperapps.de/>
 
 ![WebGraphy with several series on multiple axes](public/screenshot-wide.png)
 
@@ -222,7 +219,7 @@ on pull requests and pushes to `main`:
 - `quality`: format check, lint, tests with coverage, build, size budget.
 - `e2e`: Playwright in a pinned container.
 - `bench`: benchmarks against the baseline.
-- `server`: uploads `dist` to <https://webgraphy.krisperapps.de/>, on `main`
+- `server`: uploads `dist` to the server, on `main`
   only, after `quality` and `e2e` pass.
 - `version`: tags the uploaded commit.
 
