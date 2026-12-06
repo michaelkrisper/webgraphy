@@ -3,7 +3,7 @@
 	"precacheGzip": 396288,
 	"assets": {
 		"excel.worker.js": 168960,
-		"index.js": 86016,
+		"index.js": 75776,
 		"render.worker.js": 23552,
 		"directBackend.js": 13312,
 		"formula.worker.js": 12288,
