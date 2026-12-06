@@ -21,8 +21,6 @@
 		"bench": "vitest bench --run --reporter=default --reporter=json --outputFile.json=bench-result.json",
 		"bench:check": "npm run bench && node scripts/bench-check.mjs",
 		"bench:update": "npm run bench && node scripts/bench-check.mjs --update",
-		"size:check": "npm run build && node scripts/size-check.mjs",
-		"size:update": "npm run build && node scripts/size-check.mjs --update",
 		"analyze": "ANALYZE=1 npm run build",
 		"e2e": "playwright test",
 		"e2e:ui": "playwright test --ui"

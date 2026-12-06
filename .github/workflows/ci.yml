@@ -77,10 +77,8 @@ jobs:
           APP_VERSION: ${{ steps.version.outputs.version }}
           VITE_WEBMCP_OT_TOKEN: ${{ vars.WEBMCP_OT_TOKEN }}
         run: npm run build
-      - name: Size budget
-        # Operates on the build produced above; gzipped bytes, per entry plus
-        # the PWA precache total.
-        run: node scripts/size-check.mjs
+      - name: Precache check
+        run: node scripts/precache-check.mjs
       - name: Upload site
         if: steps.version.outputs.version != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
