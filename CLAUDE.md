@@ -8,7 +8,7 @@ WebGraphy — client-only PWA for high-performance data visualization with WebGL
 
 ## Commands
 
-Package manager is **npm** (ships with Node >=24). CI runs `npm ci`; locally use `npm install`.
+Package manager is **npm** (ships with Node >=26). CI runs `npm ci`; locally use `npm install`.
 
 - `npm run dev` — Vite dev server. `npm run preview` — serve the production build.
 - `npm run build` — `scripts/build.mjs`: `tsc -b` and `vite build` **in parallel** (both tsconfigs are `noEmit`, so they are independent). Either failing fails the build, but a type error no longer stops the bundle, so `dist/` is written even then. `npm run typecheck` runs `tsc -b` alone.
