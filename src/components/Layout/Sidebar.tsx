@@ -93,7 +93,7 @@ export const Sidebar: React.FC = () => {
 	};
 
 	// `services/export` carries the whole standalone SVG renderer; loading it on
-	// demand keeps it out of the entry chunk (see size-budget.json). Without a
+	// demand keeps it out of the entry chunk. Without a
 	// theme choice the saved export preference applies (Light by default).
 	const loadExporter = async (themeChoice?: ExportTheme) => {
 		const [exporter, { exportThemeName, loadExportOptions }] = await Promise.all([

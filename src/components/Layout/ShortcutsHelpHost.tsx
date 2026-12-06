@@ -7,7 +7,7 @@ import {
 } from "../../utils/shortcuts";
 import { useShortcutsHelp } from "./shortcutsHelp";
 
-// Rarely opened; kept out of the entry chunk (see size-budget.json).
+// Rarely opened; kept out of the entry chunk.
 const KeyboardShortcutsModal = lazy(() =>
 	import("./KeyboardShortcutsModal").then((m) => ({
 		default: m.KeyboardShortcutsModal,

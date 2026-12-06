@@ -6,7 +6,7 @@ import { releaseVersion } from "../../utils/version";
 import { PopupPicker, type PopupPickerOption } from "../Sidebar/PopupPicker";
 import { useShortcutsHelp } from "./shortcutsHelp";
 
-// Rarely opened; kept out of the entry chunk (see size-budget.json).
+// Rarely opened; kept out of the entry chunk.
 const HelpModal = lazy(() =>
 	import("./HelpModal").then((m) => ({ default: m.HelpModal })),
 );

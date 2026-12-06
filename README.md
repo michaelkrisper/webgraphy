@@ -196,17 +196,17 @@ npm install
 npm run dev
 ```
 
-| Script                            | Purpose                                                                                                           |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `npm run dev` / `npm run preview` | Vite dev server / serve the production build                                                                      |
-| `npm run build`                   | Type-check (`tsc -b`) and `vite build` in parallel; either failing fails the build                                |
-| `npm run typecheck`               | `tsc -b` only                                                                                                     |
-| `npm run lint`                    | ESLint (Biome only formats)                                                                                       |
-| `npm run format` / `format:check` | Biome formatter; CI enforces `format:check`                                                                       |
-| `npm test`                        | Vitest, one-shot; `npx vitest run --coverage` enforces the coverage thresholds as CI does                         |
-| `npm run e2e`                     | Playwright smoke and visual regression against the production build (`npx playwright install chromium` first)     |
-| `npm run size:check`              | Production build vs. the gzipped budget in `size-budget.json`; `npm run analyze` writes `dist/bundle-report.html` |
-| `npm run bench:check`             | Hot-path benchmarks vs. `bench-baseline.json`; advisory locally, binding in CI                                    |
+| Script                            | Purpose                                                                                                       |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `npm run dev` / `npm run preview` | Vite dev server / serve the production build                                                                  |
+| `npm run build`                   | Type-check (`tsc -b`) and `vite build` in parallel; either failing fails the build                            |
+| `npm run typecheck`               | `tsc -b` only                                                                                                 |
+| `npm run lint`                    | ESLint (Biome only formats)                                                                                   |
+| `npm run format` / `format:check` | Biome formatter; CI enforces `format:check`                                                                   |
+| `npm test`                        | Vitest, one-shot; `npx vitest run --coverage` enforces the coverage thresholds as CI does                     |
+| `npm run e2e`                     | Playwright smoke and visual regression against the production build (`npx playwright install chromium` first) |
+| `npm run analyze`                 | Production build plus a per-module report in `dist/bundle-report.html`                                        |
+| `npm run bench:check`             | Hot-path benchmarks vs. `bench-baseline.json`; advisory locally, binding in CI                                |
 
 When you change `package.json`, commit the updated `package-lock.json` with it.
 Run format, lint and tests before opening a pull request.
@@ -216,7 +216,7 @@ Run format, lint and tests before opening a pull request.
 A single workflow, [`.github/workflows/ci.yml`](.github/workflows/ci.yml), runs
 on pull requests and pushes to `main`:
 
-- `quality`: format check, lint, tests with coverage, build, size budget.
+- `quality`: format check, lint, tests with coverage, build, precache check.
 - `e2e`: Playwright in a pinned container.
 - `bench`: benchmarks against the baseline.
 - `server`: uploads `dist` to the server, on `main`

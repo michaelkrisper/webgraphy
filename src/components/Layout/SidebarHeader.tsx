@@ -23,7 +23,7 @@ import { ExportMenu } from "./ExportMenu";
 
 const EXPORT_FEEDBACK = { notify, dismiss: dismissNotification };
 
-// Rarely opened; kept out of the entry chunk (see size-budget.json).
+// Rarely opened; kept out of the entry chunk.
 const PlotDataTableModal = lazy(() =>
 	import("../Plot/PlotDataTableModal").then((m) => ({
 		default: m.PlotDataTableModal,
