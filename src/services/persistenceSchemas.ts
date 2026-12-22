@@ -1,61 +1,56 @@
-// Zod schemas for the persisted app state. They live apart from
-// persistence.ts so zod is fetched (in parallel with opening IndexedDB) only
-// when saved state is actually validated, instead of riding in the entry chunk.
-// `zod/mini` covers the whole surface used here and keeps the chainable
-// classic API out of the bundle. Keep in sync with the interfaces in
-// persistence.ts.
-import * as z from "zod/mini";
+// Schemas of the persisted app state. Keep in sync with the interfaces in
+// persistence.ts: entries a schema rejects are dropped on load.
 import type { AxisScale } from "../utils/axisScale";
 import { MAX_LINE_WIDTH, MIN_LINE_WIDTH } from "../utils/lineWidth";
 import { logger } from "../utils/logger";
+import * as z from "../utils/schema";
 import type { ViewportState } from "./persistence";
 
 // Saved before log axes existed: no `scale`, which defaults to linear.
-const AxisScaleSchema = z._default(z.enum(["linear", "log"]), "linear");
+const AxisScaleSchema = z.withDefault(z.oneOf(["linear", "log"]), "linear");
 // A log axis cannot show a range reaching 0 or below.
 const logRangeValid = (a: { scale: AxisScale; min: number }) =>
 	a.scale !== "log" || a.min > 0;
 
-const XAxisConfigSchema = z
-	.object({
+const XAxisConfigSchema = z.object(
+	{
 		id: z.string(),
 		name: z.string(),
 		min: z.number(),
 		max: z.number(),
 		showGrid: z.boolean(),
-		xMode: z.enum(["date", "numeric", "categorical"]),
+		xMode: z.oneOf(["date", "numeric", "categorical"]),
 		scale: AxisScaleSchema,
-	})
-	.check(z.refine(logRangeValid));
-const YAxisConfigSchema = z
-	.object({
+	},
+	logRangeValid,
+);
+const YAxisConfigSchema = z.object(
+	{
 		id: z.string(),
 		name: z.string(),
 		min: z.number(),
 		max: z.number(),
-		position: z.enum(["left", "right"]),
+		position: z.oneOf(["left", "right"]),
 		color: z.string(),
 		showGrid: z.boolean(),
 		scale: AxisScaleSchema,
 		title: z.optional(z.string()),
-	})
-	.check(z.refine(logRangeValid));
+	},
+	logRangeValid,
+);
 const SeriesConfigSchema = z.object({
 	id: z.string(),
 	sourceId: z.string(),
 	name: z.string(),
 	yColumn: z.string(),
 	yAxisId: z.string(),
-	pointStyle: z.enum(["circle", "square", "cross", "none"]),
+	pointStyle: z.oneOf(["circle", "square", "cross", "none"]),
 	pointColor: z.string(),
-	lineStyle: z.enum(["solid", "dashed", "dotted", "none"]),
+	lineStyle: z.oneOf(["solid", "dashed", "dotted", "none"]),
 	lineColor: z.string(),
 	// Styling, like an axis range, must not cost the whole series config: a
 	// width out of range (or from a newer build) falls back to the default.
-	lineWidth: z.catch(
-		z.optional(z.number().check(z.gte(MIN_LINE_WIDTH), z.lte(MAX_LINE_WIDTH))),
-		undefined,
-	),
+	lineWidth: z.lenient(z.number(MIN_LINE_WIDTH, MAX_LINE_WIDTH)),
 	hidden: z.optional(z.boolean()),
 });
 const ViewportSchema = z.object({
@@ -63,7 +58,7 @@ const ViewportSchema = z.object({
 	yAxes: z.array(YAxisConfigSchema),
 });
 // Older persisted configs additionally carry an `axisTitles` object from a
-// removed feature; Zod strips unknown keys, so they load unchanged.
+// removed feature; unknown keys are dropped, so they load unchanged.
 export const ConfigSchema = z.object({
 	series: z.array(SeriesConfigSchema),
 	legendVisible: z.boolean(),
@@ -86,7 +81,7 @@ const DEFAULT_LOG_AXIS_RANGE = { min: 1, max: 100 };
  */
 function sanitizeAxes<T>(
 	raw: unknown,
-	schema: z.ZodMiniType<T>,
+	schema: z.Schema<T>,
 	label: string,
 ): T[] {
 	if (!Array.isArray(raw)) return [];

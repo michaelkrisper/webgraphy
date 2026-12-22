@@ -1,4 +1,4 @@
-import { create } from "zustand";
+import { create } from "./createStore";
 
 export type NotificationKind = "info" | "success" | "error";
 

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Dataset } from "../persistence";
 
-vi.mock("idb", () => ({
+vi.mock("../idb", () => ({
 	openDB: vi.fn(),
 	deleteDB: vi.fn(),
 }));
@@ -33,7 +33,7 @@ describe("persistence", () => {
 		vi.resetModules();
 		vi.clearAllMocks();
 
-		const idbMock = await import("idb");
+		const idbMock = await import("../idb");
 		openDBMock = vi.mocked(idbMock.openDB);
 
 		const persistenceModule = await import("../persistence");
@@ -435,7 +435,7 @@ describe("persistence", () => {
 	describe("error handling", () => {
 		it("should propagate error when openDB fails (flushed)", async () => {
 			vi.resetModules();
-			const idbMock = await import("idb");
+			const idbMock = await import("../idb");
 			const openDBMockInner = vi.mocked(idbMock.openDB);
 			openDBMockInner.mockRejectedValue(new Error("Failed to open IndexedDB"));
 			const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -471,7 +471,7 @@ describe("persistence", () => {
 				get: vi.fn().mockRejectedValueOnce(new Error("Read failed")),
 			};
 			vi.resetModules();
-			const idbMock = await import("idb");
+			const idbMock = await import("../idb");
 			const openDBMockInner = vi.mocked(idbMock.openDB);
 			openDBMockInner.mockResolvedValueOnce(mockDb);
 			const persistenceModule = await import("../persistence");
@@ -488,7 +488,7 @@ describe("persistence", () => {
 				getAll: vi.fn().mockRejectedValueOnce(new Error("Read all failed")),
 			};
 			vi.resetModules();
-			const idbMock = await import("idb");
+			const idbMock = await import("../idb");
 			const openDBMockInner = vi.mocked(idbMock.openDB);
 			openDBMockInner.mockResolvedValueOnce(mockDb);
 			const persistenceModule = await import("../persistence");
@@ -508,7 +508,7 @@ describe("persistence", () => {
 				delete: vi.fn().mockRejectedValueOnce(new Error("Delete failed")),
 			};
 			vi.resetModules();
-			const idbMock = await import("idb");
+			const idbMock = await import("../idb");
 			const openDBMockInner = vi.mocked(idbMock.openDB);
 			openDBMockInner.mockResolvedValueOnce(mockDb);
 			const persistenceModule = await import("../persistence");
@@ -785,7 +785,7 @@ describe("persistence", () => {
 
 		type OpenHandlers = {
 			blocked: () => void;
-			blocking: (c: number, b: number | null, e: { target: unknown }) => void;
+			blocking: (db: { close: () => void }) => void;
 			terminated: () => void;
 		};
 		const captureHandlers = () => {
@@ -808,7 +808,7 @@ describe("persistence", () => {
 			await persistence.getAllDatasets();
 
 			const close = vi.fn();
-			handlers.blocking(2, 3, { target: { close } });
+			handlers.blocking({ close });
 
 			expect(close).toHaveBeenCalledTimes(1);
 			expect(persistence.isEnabled()).toBe(false);
@@ -967,7 +967,7 @@ describe("persistence", () => {
 		let deleteDBMock: ReturnType<typeof vi.fn>;
 
 		beforeEach(async () => {
-			deleteDBMock = vi.mocked((await import("idb")).deleteDB);
+			deleteDBMock = vi.mocked((await import("../idb")).deleteDB);
 			deleteDBMock.mockResolvedValue(undefined);
 		});
 
@@ -999,7 +999,7 @@ describe("persistence", () => {
 			expect(mockDb.close).toHaveBeenCalled();
 			expect(deleteDBMock).toHaveBeenCalledWith(
 				"webgraphy-db",
-				expect.objectContaining({ blocked: expect.any(Function) }),
+				expect.any(Function),
 			);
 			expect(localStorage.getItem("webgraphy-export-options")).toBeNull();
 			expect(localStorage.getItem("webgraphy-cleared")).toBeNull();
@@ -1016,8 +1016,8 @@ describe("persistence", () => {
 
 		it("tells the caller while another tab blocks the deletion", async () => {
 			deleteDBMock.mockImplementation(
-				async (_name: string, opts?: { blocked?: () => void }) => {
-					opts?.blocked?.();
+				async (_name: string, blocked: () => void) => {
+					blocked();
 				},
 			);
 			const onBlocked = vi.fn();
@@ -1137,7 +1137,7 @@ describe("persistence", () => {
 				configurable: true,
 			});
 			vi.resetModules();
-			const openDB = vi.mocked((await import("idb")).openDB);
+			const openDB = vi.mocked((await import("../idb")).openDB);
 			const { useNotificationStore } = await import(
 				"../../store/useNotificationStore"
 			);

@@ -2,7 +2,7 @@
 // left corner. Extracted from ChartContainer to keep the render block focused
 // on layout rather than per-button styling.
 
-import { ChartGantt, Expand } from "lucide-react";
+import { ChartGantt, Expand } from "../icons";
 import { SHORTCUTS, shortcutHint } from "../../utils/shortcuts";
 
 interface Padding {

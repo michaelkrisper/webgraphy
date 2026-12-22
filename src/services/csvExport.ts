@@ -25,7 +25,7 @@ const PROGRESS_TOAST_ROWS = 200_000;
 
 /**
  * Toast functions, passed in by the caller. Importing the store here would
- * make this lazy chunk depend on zustand/React from the entry, and the
+ * make this lazy chunk depend on React from the entry, and the
  * bundler answers that by splitting React out of the entry chunk.
  */
 export interface ExportFeedback {

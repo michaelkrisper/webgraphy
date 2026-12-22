@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { X } from "../icons";
 import type React from "react";
 import { useRef } from "react";
 import { useDialogA11y } from "../../hooks/useDialogA11y";

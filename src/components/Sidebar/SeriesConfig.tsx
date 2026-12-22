@@ -6,7 +6,7 @@ import {
 	Plus,
 	Rows3,
 	Trash2,
-} from "lucide-react";
+} from "../icons";
 import type React from "react";
 import { useCallback } from "react";
 import type {

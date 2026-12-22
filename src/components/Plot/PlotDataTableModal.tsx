@@ -1,4 +1,4 @@
-import { ClipboardCopy, Download } from "lucide-react";
+import { ClipboardCopy, Download } from "../icons";
 import { useId, useMemo } from "react";
 import {
 	type ExportFeedback,

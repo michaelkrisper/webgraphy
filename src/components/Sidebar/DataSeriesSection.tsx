@@ -6,7 +6,7 @@ import {
 	MoveHorizontal,
 	Rows3,
 	Spline,
-} from "lucide-react";
+} from "../icons";
 import type React from "react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { SeriesConfig } from "../../services/persistence";

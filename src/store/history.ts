@@ -1,4 +1,4 @@
-import { create } from "zustand";
+import { create } from "./createStore";
 
 /** Oldest entries fall off beyond this, releasing the state they pinned. */
 export const HISTORY_LIMIT = 100;
@@ -22,7 +22,7 @@ export interface HistoryState<S> {
 /**
  * Snapshot-based undo/redo stacks. Snapshots are stored by reference, so they
  * must be immutable state slices; nothing is ever copied. The stacks live in a
- * small Zustand store of their own so UI can subscribe to the labels without
+ * small store of their own so UI can subscribe to the labels without
  * touching the graph store.
  */
 export function createHistory<S>(

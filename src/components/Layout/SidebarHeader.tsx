@@ -9,7 +9,7 @@ import {
 	Sun,
 	Table,
 	Terminal,
-} from "lucide-react";
+} from "../icons";
 import type React from "react";
 import { lazy, Suspense, useState } from "react";
 import { useGraphStore, withHistory } from "../../store/useGraphStore";

@@ -13,7 +13,6 @@
  *
  * Loaded lazily — only the menu actions and `.webgraphy` imports pull it in.
  */
-import * as z from "zod/mini";
 import {
 	type GraphSnapshot,
 	latestHistoryId,
@@ -29,6 +28,7 @@ import {
 } from "../utils/fileAccess";
 import { SESSION_EXTENSION } from "../utils/importFile";
 import { logger } from "../utils/logger";
+import * as z from "../utils/schema";
 import type { DataColumn, Dataset } from "./persistence";
 import { ConfigSchema, parseViewport } from "./persistenceSchemas";
 
@@ -40,8 +40,6 @@ export class SessionError extends Error {}
 
 // Numbers JSON cannot carry exactly (the ±Infinity bounds of an all-NaN
 // column) travel as their `String()` form, which also round-trips every double.
-// The schemas stick to the zod/mini parts persistenceSchemas already uses,
-// since zod lives in the chunk shared with it.
 const encodeNumber = (n: number): string => String(n);
 const decodeNumber = Number;
 
@@ -76,7 +74,7 @@ const HeaderSchema = z.object({
 });
 
 /** The viewport is parsed by persistence's repairing parser, not the schema. */
-type SessionHeader = z.infer<typeof HeaderSchema> & { viewport: unknown };
+type SessionHeader = z.Infer<typeof HeaderSchema> & { viewport: unknown };
 
 export type SessionContent = Omit<GraphSnapshot, "datasets"> & {
 	datasets: Dataset[];

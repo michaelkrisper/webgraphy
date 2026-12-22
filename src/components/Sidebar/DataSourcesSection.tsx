@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight } from "../icons";
 import type React from "react";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useTheme } from "../../hooks/useTheme";

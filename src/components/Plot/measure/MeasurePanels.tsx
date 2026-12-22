@@ -1,7 +1,7 @@
 // Readout of the measurement cursors and the visible-range statistics.
 // Lazy-loaded by MeasureTools: neither is needed until first used.
 
-import { X } from "lucide-react";
+import { X } from "../../icons";
 import type React from "react";
 import { useEffect, useMemo, useState } from "react";
 import type {

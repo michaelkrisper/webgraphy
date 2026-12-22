@@ -1,4 +1,4 @@
-import { Code, HardDrive, Keyboard, MoreHorizontal, Scale } from "lucide-react";
+import { Code, HardDrive, Keyboard, MoreHorizontal, Scale } from "../icons";
 import type React from "react";
 import { lazy, Suspense, useState } from "react";
 import { SHORTCUTS, shortcutHint } from "../../utils/shortcuts";
