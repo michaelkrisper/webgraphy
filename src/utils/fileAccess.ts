@@ -44,7 +44,6 @@ export const IMPORT_FILE_TYPE: FileTypeFilter = {
 		"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [
 			".xlsx",
 		],
-		"application/vnd.ms-excel": [".xls"],
 		"application/vnd.oasis.opendocument.spreadsheet": [".ods"],
 		"application/x-webgraphy": [".webgraphy"],
 	},

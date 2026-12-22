@@ -18,7 +18,7 @@ describe("importFileType", () => {
 		["data.json", "json"],
 		["Data.Json", "json"],
 		["book.xlsx", "excel"],
-		["book.XLS", "excel"],
+		["book.XLSX", "excel"],
 		["book.ods", "excel"],
 		["archive.tar.csv", "csv"],
 		["work.webgraphy", "session"],
@@ -33,6 +33,11 @@ describe("importFileType", () => {
 			expect(importFileType(name)).toBeNull();
 		},
 	);
+
+	it("routes .xls to the workbook reader for its error, without offering it", () => {
+		expect(importFileType("book.XLS")).toBe("excel");
+		expect(IMPORT_ACCEPT.split(",")).not.toContain(".xls");
+	});
 
 	it("lists every routed extension in the accept string", () => {
 		for (const ext of IMPORT_ACCEPT.split(",")) {

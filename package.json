@@ -31,8 +31,7 @@
 		"@fontsource/ibm-plex-sans": "^5.3.1",
 		"@fontsource/jetbrains-mono": "^5.3.1",
 		"@fontsource/source-serif-4": "^5.3.2",
-		"preact": "^11.3.0",
-		"xlsx": "file:vendor/xlsx-0.20.3.tgz"
+		"preact": "^11.3.0"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.11",
