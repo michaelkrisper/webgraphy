@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import * as XLSX from "xlsx";
+import { sheetRows, xlsx } from "../src/utils/spreadsheet/__tests__/fixtures";
 import {
 	chooseDataFile,
 	confirmImport,
@@ -63,27 +63,22 @@ test("a malformed file raises an error toast and imports nothing", async ({
 test("imports the chosen sheet of an XLSX workbook", async ({ page }) => {
 	const { errors } = await emptyApp(page);
 
-	const book = XLSX.utils.book_new();
-	const rows = (name: string, f: (i: number) => number) => [
-		["Time", name],
-		...Array.from({ length: 20 }, (_, i) => [i, f(i)]),
-	];
-	XLSX.utils.book_append_sheet(
-		book,
-		XLSX.utils.aoa_to_sheet(rows("Alpha", (i) => i * 2)),
-		"First",
-	);
-	XLSX.utils.book_append_sheet(
-		book,
-		XLSX.utils.aoa_to_sheet(rows("Beta", (i) => 100 - i)),
-		"Second",
-	);
-	const buffer = XLSX.write(book, { type: "buffer", bookType: "xlsx" });
+	const rows = (name: string, f: (i: number) => number) =>
+		sheetRows([
+			["Time", name],
+			...Array.from({ length: 20 }, (_, i) => [i, f(i)]),
+		]);
+	const bytes = await xlsx({
+		sheets: {
+			First: rows("Alpha", (i) => i * 2),
+			Second: rows("Beta", (i) => 100 - i),
+		},
+	});
 
 	await chooseDataFile(page, {
 		name: "book.xlsx",
 		mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-		buffer,
+		buffer: Buffer.from(bytes),
 	});
 
 	const dialog = page.getByRole("dialog", { name: "book.xlsx" });

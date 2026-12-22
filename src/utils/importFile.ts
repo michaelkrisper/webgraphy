@@ -12,7 +12,6 @@ const TYPE_BY_EXTENSION: Record<string, ImportFileType> = {
 	dat: "csv",
 	json: "json",
 	xlsx: "excel",
-	xls: "excel",
 	ods: "excel",
 	[SESSION_EXTENSION]: "session",
 };
@@ -32,7 +31,10 @@ function extensionOf(name: string): string {
 
 /** Routes by lower-cased extension; `null` for anything we cannot parse. */
 export function importFileType(name: string): ImportFileType | null {
-	return TYPE_BY_EXTENSION[extensionOf(name)] ?? null;
+	const ext = extensionOf(name);
+	// Not readable, but the workbook reader's error says what to do about it.
+	if (ext === "xls") return "excel";
+	return TYPE_BY_EXTENSION[ext] ?? null;
 }
 
 export function defaultDelimiterFor(name: string): string | undefined {

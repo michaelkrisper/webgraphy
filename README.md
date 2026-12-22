@@ -18,7 +18,7 @@ The user interface is in English.
 
 **Import**
 
-- CSV, TSV, TXT/DAT, JSON, XLSX, XLS and ODS, via file picker or drag and drop;
+- CSV, TSV, TXT/DAT, JSON, XLSX and ODS, via file picker or drag and drop;
   several files at once.
 - Paste cells copied from a spreadsheet with Ctrl+V.
 - Installed as a PWA, WebGraphy registers as a file handler, so supported files
@@ -67,7 +67,7 @@ The user interface is in English.
 ## How it works
 
 - **Import** runs in web workers: CSV is streamed, JSON parsed whole and
-  spreadsheets go through SheetJS in a separate worker. Every column becomes a
+  spreadsheets are read in a separate worker. Every column becomes a
   `Float32Array`; dates and large numbers are stored relative to a reference
   point so single precision does not lose resolution.
 - **Rendering** is WebGL2 in a worker via `OffscreenCanvas` (main-thread

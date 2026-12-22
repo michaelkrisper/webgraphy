@@ -8,9 +8,6 @@ import type { Plugin } from "vite";
  * first use on instead of downloading them at install.
  */
 const ON_USE = [
-	// Carries the whole spreadsheet library; only the first Excel import
-	// starts it.
-	"assets/excel.worker-*.js",
 	// Fonts of every theme but the default light/dark pair (src/fonts-plex.css,
 	// IBM Plex). Offline before their first use, a theme and image exports in
 	// it fall back through its font stack.

@@ -8,6 +8,11 @@ import tseslint from "typescript-eslint";
 export default defineConfig([
 	globalIgnores(["dist", "coverage", ".remember", ".claude"]),
 	{
+		files: ["src/**/*.js"],
+		extends: [js.configs.recommended],
+		languageOptions: { globals: globals.browser },
+	},
+	{
 		files: ["**/*.{ts,tsx}"],
 		extends: [
 			js.configs.recommended,

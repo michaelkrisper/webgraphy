@@ -34,7 +34,7 @@ Versioning internals: `scripts/next-version.mjs` derives the next patch from the
 
 ### Data flow
 
-File import → **parser web worker** (`src/workers/parser.worker.ts` → `utils/data-parser.ts`) → `ParsedDataset` with columns as **`Float32Array`** → store `addDataset` resolves the x-axis column + axis slot → IndexedDB. XLSX goes through a separate **excel worker** (`workers/excel.worker.ts`, carries the whole SheetJS bundle — lazily constructed and deliberately excluded from the PWA precache). Calculated columns go through the **formula worker** (`workers/formula.worker.ts` → `utils/formula.ts`). `workers/WorkerClient.ts` is the shared request/response wrapper (id-keyed promises, lazy worker construction); the `*Client.ts` files are its instances. Workers transfer `ArrayBuffer`s (zero-copy); never assume a buffer is still usable after posting.
+File import → **parser web worker** (`src/workers/parser.worker.ts` → `utils/data-parser.ts`) → `ParsedDataset` with columns as **`Float32Array`** → store `addDataset` resolves the x-axis column + axis slot → IndexedDB. XLSX and ODS go through a separate **excel worker** (`workers/excel.worker.ts` → `utils/spreadsheet/`: own ZIP, XML and number-format code), which hands the chosen sheet to the parser as CSV: numbers at full precision, dates as ISO text. The old .xls format is not supported. Calculated columns go through the **formula worker** (`workers/formula.worker.ts` → `utils/formula.ts`). `workers/WorkerClient.ts` is the shared request/response wrapper (id-keyed promises, lazy worker construction); the `*Client.ts` files are its instances. Workers transfer `ArrayBuffer`s (zero-copy); never assume a buffer is still usable after posting.
 
 ### State — `src/store/useGraphStore.ts`
 
@@ -72,7 +72,7 @@ The hot path. `ChartContainer.tsx` orchestrates; it does **not** re-render per f
 
 ### Service worker — `sw/sw.js`, `pwa.ts`
 
-Hand-written, no Workbox. The build plugin in `pwa.ts` writes `dist/sw.js` as the file list of the build plus `sw/sw.js`; `cachePolicy` decides per file between precache, kept from first use (Excel worker, fonts of the non-default themes) and never. Each build fills its own cache and takes unchanged files over from the previous one by content hash. `src/registerServiceWorker.ts` offers updates through a toast; a deploy never takes over on its own. The manifest is `public/manifest.webmanifest`.
+Hand-written, no Workbox. The build plugin in `pwa.ts` writes `dist/sw.js` as the file list of the build plus `sw/sw.js`; `cachePolicy` decides per file between precache, kept from first use (fonts of the non-default themes) and never. Each build fills its own cache and takes unchanged files over from the previous one by content hash. `src/registerServiceWorker.ts` offers updates through a toast; a deploy never takes over on its own. The manifest is `public/manifest.webmanifest`.
 
 ### WebMCP — `src/services/webmcp/`
 

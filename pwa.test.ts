@@ -38,7 +38,12 @@ describe("service worker precache", () => {
 	});
 
 	it("precaches the app shell and the default themes' fonts", () => {
-		for (const f of ["index.html", asset("index.js"), asset("index.css")])
+		for (const f of [
+			"index.html",
+			asset("index.js"),
+			asset("index.css"),
+			asset("excel.worker.js"),
+		])
 			expect(cachePolicy(f), f).toBe("precache");
 		const plex = fontSets.find((s) => s.set === DEFAULT_SET);
 		for (const f of [plex?.file, ...(plex?.woff2 ?? [])])
@@ -75,10 +80,6 @@ describe("service worker precache", () => {
 		expect(embedded.length).toBeGreaterThan(0);
 		const themed = new Set(fontSets.flatMap((s) => s.woff2));
 		for (const f of embedded) expect(themed.has(f), f).toBe(true);
-	});
-
-	it("keeps the Excel worker out of the precache", () => {
-		expect(cachePolicy(asset("excel.worker.js"))).toBe("on-use");
 	});
 
 	it("skips itself and what only the install dialog reads", () => {
