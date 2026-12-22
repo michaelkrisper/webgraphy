@@ -38,6 +38,15 @@ export function headerNames(line: string, delimiter: string): string[] {
 	});
 }
 
+/** Cheap pre-check: only an odd number of quotes can leave a cell open. */
+function hasOddQuotes(line: string): boolean {
+	let odd = false;
+	for (let i = line.indexOf('"'); i !== -1; i = line.indexOf('"', i + 1)) {
+		odd = !odd;
+	}
+	return odd;
+}
+
 /** Whether a quoted cell is still open at the end of `line`. */
 function endsInQuotes(line: string, delimChar: number, open: boolean): boolean {
 	let inQuote = open;
@@ -76,7 +85,7 @@ export function joinQuotedLines(
 	const records: string[] = [];
 	for (let i = 0; i < lines.length; i++) {
 		let end = i;
-		if (lines[i].includes('"') && endsInQuotes(lines[i], delimChar, false)) {
+		if (hasOddQuotes(lines[i]) && endsInQuotes(lines[i], delimChar, false)) {
 			const last = i + MAX_QUOTED_LINES;
 			end++;
 			while (

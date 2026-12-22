@@ -174,11 +174,19 @@ export function parseDate(val: string, format?: string): number {
 	}
 
 	if (month < 1 || month > 12 || hour > 24 || min > 59 || sec > 60) return NaN;
-	dateScratch.setFullYear(year, month - 1, day);
-	// Day 31 of a shorter month rolls over instead of failing.
-	if (dateScratch.getDate() !== day) return NaN;
-	dateScratch.setHours(hour, min, sec, ms);
-	return dateScratch.getTime() / 1000;
+	// Resolving a local hour is by far the slowest step, and consecutive rows
+	// mostly share it; clocks only change on the hour.
+	const hourKey = ((year * 12 + month) * 32 + day) * 25 + hour;
+	if (hourKey !== cachedHourKey) {
+		dateScratch.setFullYear(year, month - 1, day);
+		// Day 31 of a shorter month rolls over instead of failing.
+		if (dateScratch.getDate() !== day) return NaN;
+		cachedHourMs = dateScratch.setHours(hour, 0, 0, 0);
+		cachedHourKey = hourKey;
+	}
+	return (cachedHourMs + min * 60_000 + sec * 1000 + ms) / 1000;
 }
 
+let cachedHourKey = NaN;
+let cachedHourMs = 0;
 const dateScratch = new Date();
