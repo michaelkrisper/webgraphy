@@ -1,4 +1,4 @@
-import { AlertCircle, Check } from "lucide-react";
+import { AlertCircle, Check } from "../icons";
 import type React from "react";
 import { useId, useMemo, useRef, useState } from "react";
 import {

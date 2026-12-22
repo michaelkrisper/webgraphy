@@ -82,8 +82,8 @@ The user interface is in English.
   and evaluated row by row in a worker; there is no `eval`.
 - **UI** is Preact (through `preact/compat`, so the code reads like React),
   about 10 KB instead of React's 60 KB in the entry bundle.
-- **State** lives in a Zustand store, persisted to IndexedDB and validated
-  with Zod on load.
+- **State** lives in one store (`src/store/`), persisted to IndexedDB and
+  validated on load.
 
 ## Mouse
 

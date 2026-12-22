@@ -36,9 +36,9 @@ Versioning internals: `scripts/next-version.mjs` derives the next patch from the
 
 File import → **parser web worker** (`src/workers/parser.worker.ts` → `utils/data-parser.ts`) → `ParsedDataset` with columns as **`Float32Array`** → store `addDataset` resolves the x-axis column + axis slot → IndexedDB. XLSX goes through a separate **excel worker** (`workers/excel.worker.ts`, carries the whole SheetJS bundle — lazily constructed and deliberately excluded from the PWA precache). Calculated columns go through the **formula worker** (`workers/formula.worker.ts` → `utils/formula.ts`). `workers/WorkerClient.ts` is the shared request/response wrapper (id-keyed promises, lazy worker construction); the `*Client.ts` files are its instances. Workers transfer `ArrayBuffer`s (zero-copy); never assume a buffer is still usable after posting.
 
-### State — `src/store/useGraphStore.ts` (Zustand)
+### State — `src/store/useGraphStore.ts`
 
-Single store holding `datasets`, `series`, `xAxes`, `yAxes`, plus UI flags. Key model facts:
+Built on the own `store/createStore.ts` (`getState`/`setState`/`subscribe`, `create` adds the selector hook). Single store holding `datasets`, `series`, `xAxes`, `yAxes`, plus UI flags. Key model facts:
 
 - There are always **9 fixed x-axis and 9 fixed y-axis slots** (`axis-1`..`axis-9`), created up front. Adding data puts a dataset on an in-use x axis whose x columns are the same kind over a similar range (`pickSharedXAxisId`), else on a free slot; it does not create axes.
 - A **`SeriesConfig`** binds a dataset column (`sourceId` + `yColumn`) to a `yAxisId`. A **`Dataset`** owns one `xAxisColumn`/`xAxisId`.
@@ -49,10 +49,10 @@ Single store holding `datasets`, `series`, `xAxes`, `yAxes`, plus UI flags. Key 
 
 ### Persistence — `src/services/persistence.ts`
 
-IndexedDB (via `idb`), DB `webgraphy-db` v2: a `datasets` store (large typed-array payloads) and an `app_state` store (viewport + config under separate keys). All loaded state is validated with **Zod** schemas (`persistenceSchemas.ts`, lazy-loaded so zod stays out of the entry chunk) before entering the store — keep schemas in sync when changing the `Dataset`/`*Config` interfaces (also exported from this file).
+IndexedDB (via the own promise wrapper `services/idb.ts`), DB `webgraphy-db` v2: a `datasets` store (large typed-array payloads) and an `app_state` store (viewport + config under separate keys). All loaded state is validated with schemas (`persistenceSchemas.ts`, built on the own `utils/schema.ts`) before entering the store — keep schemas in sync when changing the `Dataset`/`*Config` interfaces (also exported from this file).
 Failures never throw into the UI: save errors (quota included) surface as toasts, and when loading fails `persistence.disable()` stops all writes for the session so the demo-data fallback cannot clobber what is on disk (also on a `blocking` upgrade from a newer tab). The first successful dataset write asks for `navigator.storage.persist()`.
 
-Session files (`.webgraphy`, `services/session.ts`, lazily loaded): the whole workspace as one gzip-compressed file — magic + version + JSON header (validated with the same Zod schemas) + raw Float32 column data. Bump `SESSION_FORMAT_VERSION` on incompatible layout changes.
+Session files (`.webgraphy`, `services/session.ts`, lazily loaded): the whole workspace as one gzip-compressed file — magic + version + JSON header (validated with the same schemas) + raw Float32 column data. Bump `SESSION_FORMAT_VERSION` on incompatible layout changes.
 
 ### Rendering — `src/components/Plot/`
 
@@ -67,7 +67,7 @@ The hot path. `ChartContainer.tsx` orchestrates; it does **not** re-render per f
 - **Scene building**: the worker rebuilds the whole scene itself via `frameScene.ts` (ticks, overlay geometry, labels) from a slim `SceneContext` that only changes on config/theme/resize. The host stops computing overlay/labels as soon as it has sent that context (`sceneShared()`); before then, and on the main-thread backend, it computes them itself and calls `setOverlay`/`setLabels`. Keep both alive — the early frames use the host path.
 - **Viewport transport**: with `crossOriginIsolated`, `viewportChannel.ts` writes the axis ranges into a `SharedArrayBuffer` behind a seqlock and the worker's rAF loop polls it, so pan/zoom costs zero postMessages. Without it the ranges ride on the `frame` message and the worker derives the scene from those (`fillPostedSnapshot`). `vite.config.ts` sets COOP/COEP on dev and preview only and the production server sends none, so **production takes the postMessage transport** — which is why `e2e/smoke.spec.ts` runs one test with `crossOriginIsolated` stubbed to false.
 - The worker backend mirrors only the columns of live series (keyed by `Float32Array` identity, pruned symmetrically) — never assume the worker has data the last `series` message didn't reference.
-- Pan/zoom and keyboard nav mutate **target ref objects** (`targetXAxes`/`targetYs`), and a `requestAnimationFrame` loop interpolates → redraws imperatively, only writing back to the Zustand store when interaction settles (`syncStoreUpdates.ts`). This ref+rAF indirection is deliberate: do not "simplify" it into render-driven state, and avoid adding store subscriptions or React state on the per-frame path.
+- Pan/zoom and keyboard nav mutate **target ref objects** (`targetXAxes`/`targetYs`), and a `requestAnimationFrame` loop interpolates → redraws imperatively, only writing back to the store when interaction settles (`syncStoreUpdates.ts`). This ref+rAF indirection is deliberate: do not "simplify" it into render-driven state, and avoid adding store subscriptions or React state on the per-frame path.
 - Layout math is extracted into pure, individually-tested modules (`computeAxesLayout`, `buildXAxisLayout`, `axisGutters`, `seriesPrep`, `drawSeries`, `buildOverlay`, `overlayGeometry`, etc.). Prefer adding/adjusting these pure functions over inlining logic into components.
 
 ### WebMCP — `src/services/webmcp/`
@@ -89,7 +89,7 @@ A re-export facade over `src/utils/formula/`: `parser.ts` (lexer → shunting-ya
 - PNG export (`services/export.ts`) tags the file with a pHYs chunk (`services/pngMetadata.ts`) at 96 dpi × pixel ratio — the chosen dpi for millimetre sizes, 192 dpi for a 2× pixel export.
 - UI text is English. Accessibility: every control needs an accessible name **and** an `aria-description` saying what it does; `src/components/__tests__/ariaDescriptions.test.tsx` enforces it for the rendered UI.
 - Keep the UI uncluttered: refine, don't redesign; secondary actions go into menus, shortcuts or toasts, not new toolbar icons. The UI term is "Calculated Column".
-- No new dependencies without a clear need.
+- No new dependencies: the goal is an app without third-party runtime libraries. Icons are data in `src/components/icons/` (from Lucide, licence alongside).
 
 ## Rules and pitfalls
 

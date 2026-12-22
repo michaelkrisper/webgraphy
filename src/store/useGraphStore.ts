@@ -1,4 +1,4 @@
-import { create } from "zustand";
+import { create } from "./createStore";
 import {
 	DEMO_DATASET_ID,
 	generateDemoDataset,
@@ -129,7 +129,7 @@ const createInitialYAxes = (): YAxisConfig[] => {
 
 /**
  * Column bounds are {Infinity, -Infinity} for a 0-row or all-NaN column. Such
- * a range must never reach an axis: it renders nothing and fails the Zod
+ * a range must never reach an axis: it renders nothing and fails the
  * viewport schema on reload.
  */
 const isFiniteRange = (r?: {

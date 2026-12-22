@@ -1,10 +1,4 @@
-import {
-	Calculator,
-	Download,
-	Pencil,
-	SquareFunction,
-	Trash2,
-} from "lucide-react";
+import { Calculator, Download, Pencil, SquareFunction, Trash2 } from "../icons";
 import type React from "react";
 import { useMemo, useState } from "react";
 import { useTheme } from "../../hooks/useTheme";

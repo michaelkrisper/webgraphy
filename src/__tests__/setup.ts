@@ -8,9 +8,9 @@ import { setDisplayLocale } from "../utils/displayFormat";
 setDisplayLocale("en-US");
 
 // The preact/compat aliases in vitest.config.ts only reach code Vite
-// transforms. Dependencies Vitest externalises (@testing-library/react,
-// lucide-react, zustand) are loaded by Node itself and would pull in the real
-// React next to Preact, so redirect their imports here too. Preact ships ESM
+// transforms. Dependencies Vitest externalises (@testing-library/react) are
+// loaded by Node itself and would pull in the real React next to Preact, so
+// redirect their imports here too. Preact ships ESM
 // only, so require() and import share one instance of it.
 const preactFor: Record<string, string> = {
 	react: "preact/compat",

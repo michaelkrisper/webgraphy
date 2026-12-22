@@ -1,8 +1,13 @@
-import { deleteDB, type IDBPDatabase, openDB } from "idb";
 import { dismissNotification, notify } from "../store/useNotificationStore";
 import type { AxisScale } from "../utils/axisScale";
 import { logger } from "../utils/logger";
 import { markErrorReported } from "./globalErrors";
+import { type Database, deleteDB, openDB } from "./idb";
+import {
+	ConfigSchema,
+	LegacyAppStateSchema,
+	parseViewport,
+} from "./persistenceSchemas";
 
 const DB_NAME = "webgraphy-db";
 const DATASET_STORE = "datasets";
@@ -102,7 +107,7 @@ export interface AppState extends ViewportState, ConfigState {}
 
 // The promise (not the handle) is cached so concurrent callers share one
 // connection; a failed open is not cached, so the next call retries.
-let dbPromise: Promise<IDBPDatabase> | null = null;
+let dbPromise: Promise<Database> | null = null;
 // Off once loading failed (writing would clobber data we could not read),
 // another tab upgraded the schema under us, or another tab is the writer.
 let writesEnabled = true;
@@ -110,8 +115,8 @@ let writesEnabled = true;
 // answer, so the first save after loading cannot slip in before it.
 let writerLockPending: Promise<void> | null = null;
 
-function openConnection(): Promise<IDBPDatabase> {
-	const opening: Promise<IDBPDatabase> = openDB(DB_NAME, VERSION, {
+function openConnection(): Promise<Database> {
+	const opening: Promise<Database> = openDB(DB_NAME, VERSION, {
 		upgrade(db) {
 			if (!db.objectStoreNames.contains(DATASET_STORE)) {
 				db.createObjectStore(DATASET_STORE, { keyPath: "id" });
@@ -128,12 +133,12 @@ function openConnection(): Promise<IDBPDatabase> {
 					"WebGraphy is open in another tab — close it to finish loading your saved data.",
 			});
 		},
-		blocking(_current, _blocked, event) {
+		blocking(db) {
 			// A newer build in another tab wants to upgrade: let it, and stop
 			// writing with a schema that is about to be outdated.
 			writesEnabled = false;
 			if (dbPromise === opening) dbPromise = null;
-			(event.target as IDBDatabase).close();
+			db.close();
 			notify({
 				kind: "info",
 				message: "WebGraphy was updated in another tab — reload to continue.",
@@ -149,7 +154,7 @@ function openConnection(): Promise<IDBPDatabase> {
 	return opening;
 }
 
-function getDB(): Promise<IDBPDatabase> {
+function getDB(): Promise<Database> {
 	if (!dbPromise) {
 		const opening = openConnection();
 		dbPromise = opening;
@@ -355,12 +360,12 @@ export const persistence = {
 	async loadDataset(id: string): Promise<Dataset | undefined> {
 		const db = await getDB();
 		const ds = await db.get(DATASET_STORE, id);
-		return ds ? fixDatasetTypes(ds) : undefined;
+		return ds ? fixDatasetTypes(ds as Dataset) : undefined;
 	},
 	async getAllDatasets(): Promise<Dataset[]> {
 		const db = await getDB();
 		const all = await db.getAll(DATASET_STORE);
-		return all.map(fixDatasetTypes);
+		return (all as Dataset[]).map(fixDatasetTypes);
 	},
 	async deleteDataset(id: string): Promise<void> {
 		const timer = datasetTimers.get(id);
@@ -408,10 +413,7 @@ export const persistence = {
 	 * that would overwrite what is still on disk.
 	 */
 	async loadAppState(): Promise<AppState | null> {
-		// Fetched alongside the IndexedDB reads so validation adds no latency.
-		const schemas = import("./persistenceSchemas");
-		schemas.catch(() => {});
-		let db: IDBPDatabase;
+		let db: Database;
 		let vRaw: unknown;
 		let cRaw: unknown;
 		let legacy: unknown;
@@ -427,7 +429,6 @@ export const persistence = {
 			throw error;
 		}
 		if (!(vRaw && cRaw) && !legacy) return null;
-		const { ConfigSchema, LegacyAppStateSchema, parseViewport } = await schemas;
 		if (vRaw && cRaw) {
 			const c = ConfigSchema.safeParse(cRaw);
 			if (c.success) return { ...parseViewport(vRaw), ...c.data };
@@ -493,7 +494,7 @@ export const persistence = {
 				// Never opened: nothing to close.
 			}
 		}
-		await deleteDB(DB_NAME, { blocked: () => onBlocked?.() });
+		await deleteDB(DB_NAME, () => onBlocked?.());
 	},
 };
 

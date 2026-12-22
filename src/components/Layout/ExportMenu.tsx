@@ -7,7 +7,7 @@ import {
 	ImageDown,
 	Save,
 	Spline,
-} from "lucide-react";
+} from "../icons";
 import type React from "react";
 import { type Shortcut, SHORTCUTS, shortcutHint } from "../../utils/shortcuts";
 import { PopupPicker, type PopupPickerOption } from "../Sidebar/PopupPicker";
