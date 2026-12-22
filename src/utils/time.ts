@@ -1,13 +1,7 @@
 import { lazyDateFormat, lazyTimeFormat } from "./displayFormat";
 
 export type TimeUnit =
-	| "second"
-	| "minute"
-	| "hour"
-	| "day"
-	| "week"
-	| "month"
-	| "year";
+	"second" | "minute" | "hour" | "day" | "week" | "month" | "year";
 
 interface TimeStep {
 	unit: TimeUnit;
