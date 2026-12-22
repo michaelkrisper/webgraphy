@@ -97,6 +97,9 @@ describe("useTheme", () => {
 
 	it("should handle missing localStorage gracefully", async () => {
 		vi.stubGlobal("localStorage", undefined);
+		// jsdom derives prefers-color-scheme from the color-scheme meta tag that
+		// applyTheme writes; browsers don't.
+		vi.stubGlobal("matchMedia", undefined);
 
 		const { useTheme } = await import("../useTheme");
 		const { result } = renderHook(() => useTheme());
