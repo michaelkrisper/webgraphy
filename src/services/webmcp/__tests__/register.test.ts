@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useGraphStore } from "../../../store/useGraphStore";
+import { graphStore } from "../../../store/graphStore";
 import { logger } from "../../../utils/logger";
 import type { ModelContext, ModelContextTool } from "../detect";
 import { registerWebMcpTools } from "../register";
@@ -26,7 +27,7 @@ const pageshow = (persisted: boolean) => {
 let dispose: () => void = () => {};
 
 beforeEach(() => {
-	useGraphStore.setState({ isLoaded: true });
+	graphStore.setState({ isLoaded: true });
 });
 
 afterEach(() => {
@@ -57,23 +58,23 @@ describe("registerWebMcpTools", () => {
 	});
 
 	it("waits for the store to load", () => {
-		useGraphStore.setState({ isLoaded: false });
+		graphStore.setState({ isLoaded: false });
 		const { mc } = fakeModelContext();
 		dispose = registerWebMcpTools(mc);
-		useGraphStore.setState({ legendVisible: false });
+		graphStore.setState({ legendVisible: false });
 		expect(mc.registerTool).not.toHaveBeenCalled();
-		useGraphStore.setState({ isLoaded: true });
+		graphStore.setState({ isLoaded: true });
 		expect(mc.registerTool).toHaveBeenCalledTimes(11);
-		useGraphStore.setState({ isLoaded: false });
-		useGraphStore.setState({ isLoaded: true });
+		graphStore.setState({ isLoaded: false });
+		graphStore.setState({ isLoaded: true });
 		expect(mc.registerTool).toHaveBeenCalledTimes(11);
 	});
 
 	it("does not register when disposed before the load", () => {
-		useGraphStore.setState({ isLoaded: false });
+		graphStore.setState({ isLoaded: false });
 		const { mc } = fakeModelContext();
 		registerWebMcpTools(mc)();
-		useGraphStore.setState({ isLoaded: true });
+		graphStore.setState({ isLoaded: true });
 		expect(mc.registerTool).not.toHaveBeenCalled();
 	});
 

@@ -15,7 +15,6 @@ import { expect, test, type Page } from "@playwright/test";
 interface Stop {
 	tag: string;
 	name: string;
-	testid: string;
 	width: number;
 	height: number;
 }
@@ -45,7 +44,6 @@ function focused(page: Page): Promise<Stop | null> {
 			)
 				.trim()
 				.replace(/\s+/g, " "),
-			testid: el.className?.toString() ?? "",
 			width: rect.width,
 			height: rect.height,
 		};
@@ -125,15 +123,12 @@ test("keyboard pan and zoom move the announced viewport", async ({ page }) => {
 
 	const start = await axisLabel(page);
 
-	await page.keyboard.down("ArrowRight");
-	await page.waitForTimeout(400);
-	await page.keyboard.up("ArrowRight");
+	// A tap shorter than a frame moves the view as well.
+	await page.keyboard.press("ArrowRight");
 	await expect.poll(() => axisLabel(page), { timeout: 5_000 }).not.toBe(start);
 	const panned = await axisLabel(page);
 
-	await page.keyboard.down("+");
-	await page.waitForTimeout(400);
-	await page.keyboard.up("+");
+	await page.keyboard.press("+");
 	await expect.poll(() => axisLabel(page), { timeout: 5_000 }).not.toBe(panned);
 });
 
@@ -146,11 +141,12 @@ test("a dialog opened mid-path returns focus to its opener", async ({
 	await opener.focus();
 	await page.keyboard.press("Enter");
 
-	// Focus must land inside the dialog, not stay behind it. Help has no
-	// fields, so that is the dialog itself rather than its Close button.
+	// Focus must land inside the dialog, not stay behind it.
 	await expect
-		.poll(() => focused(page).then((s) => s?.testid ?? ""))
-		.toMatch(/modal-card/);
+		.poll(() =>
+			page.evaluate(() => !!document.activeElement?.closest("dialog[open]")),
+		)
+		.toBe(true);
 
 	await page.keyboard.press("Escape");
 	await expect.poll(() => focused(page).then((s) => s?.name ?? "")).toBe("Help");
@@ -161,19 +157,14 @@ test("a popover opened mid-path is operable and hands focus back", async ({
 }) => {
 	await freshApp(page);
 
-	// The pickers render through a portal at the end of the body, so without
-	// focus management the next Tab walks past them into the rest of the page.
 	const opener = page.getByRole("button", { name: "Series Style" }).first();
-	const popover = page.locator('[id^="style-popover-"]');
+	const popover = page.locator("[popover]");
 	await opener.focus();
 	await page.keyboard.press("Enter");
 
 	await expect(popover).toBeVisible();
 	const inside = await page.evaluate(
-		() =>
-			!!document
-				.querySelector('[id^="style-popover-"]')
-				?.contains(document.activeElement),
+		() => !!document.activeElement?.closest("[popover]"),
 	);
 	expect(inside, "focus did not move into the popover").toBe(true);
 
@@ -208,10 +199,15 @@ test("the plotted data is reachable as a table without a mouse", async ({
 	// Zoom in from the plot, then reopen: the rows must describe the new
 	// window, not the one the table was first built for.
 	await page.keyboard.press("Tab");
-	await page.keyboard.down("+");
-	await page.waitForTimeout(500);
-	await page.keyboard.up("+");
-	await page.waitForTimeout(500);
+	await expect
+		.poll(async () => {
+			await page.keyboard.down("+");
+			await page.waitForTimeout(300);
+			await page.keyboard.up("+");
+			return axisLabel(page);
+		})
+		// The demo week starts on January 1st.
+		.toMatch(/Horizontal axis from 01\/0[2-7]/);
 
 	await page.getByRole("button", { name: "View Data" }).focus();
 	await page.keyboard.press("Enter");

@@ -1,9 +1,6 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-	dismissNotification,
-	notify,
-	useNotificationStore,
-} from "../../store/useNotificationStore";
+import { notificationStore } from "../../store/notificationStore";
 import { datasetCsvTable, toCsvString, UTF8_BOM } from "../../utils/csv-export";
 import { processRawColumn } from "../../utils/data-processing";
 import {
@@ -49,8 +46,6 @@ const xAxes = (min: number, max: number) =>
 		{ id: "axis-1", name: "", min, max, showGrid: true, xMode: "numeric" },
 	] as XAxisConfig[];
 
-const feedback = { notify, dismiss: dismissNotification };
-
 let createSpy: ReturnType<typeof vi.fn>;
 let revokeSpy: ReturnType<typeof vi.fn>;
 let clickSpy: ReturnType<typeof vi.spyOn>;
@@ -72,7 +67,7 @@ beforeEach(() => {
 		.mockImplementation(function (this: HTMLAnchorElement) {
 			names.push(this.download);
 		});
-	useNotificationStore.setState({ notifications: [] });
+	notificationStore.setState({ notifications: [] });
 });
 
 afterEach(() => {
@@ -129,7 +124,7 @@ describe("with the save picker", () => {
 	});
 
 	it("saves where the user picks and names that file in the toast", async () => {
-		await exportDatasetCsv(dataset, feedback);
+		await exportDatasetCsv(dataset);
 		expect(picker).toHaveBeenCalledWith(
 			expect.objectContaining({
 				suggestedName: "big.csv",
@@ -138,7 +133,7 @@ describe("with the save picker", () => {
 		);
 		expect(names).toEqual([]);
 		expect((await written[0].text()).trimEnd().split("\r\n")).toHaveLength(N + 1);
-		const [toast] = useNotificationStore.getState().notifications;
+		const [toast] = notificationStore.getState().notifications;
 		expect(toast).toMatchObject({
 			kind: "success",
 			message: "Exported 5,000 rows to chosen-big.csv",
@@ -147,31 +142,25 @@ describe("with the save picker", () => {
 
 	it("stays silent when the user cancels", async () => {
 		picker.mockRejectedValueOnce(new DOMException("aborted", "AbortError"));
-		await exportDatasetCsv(dataset, feedback);
+		await exportDatasetCsv(dataset);
 		expect(names).toEqual([]);
 		expect(written).toEqual([]);
-		expect(useNotificationStore.getState().notifications).toEqual([]);
+		expect(notificationStore.getState().notifications).toEqual([]);
 	});
 
 	it("asks for a single visible dataset", async () => {
-		await exportVisibleCsv(
-			{ series, datasets: [dataset], xAxes: xAxes(10, 19) },
-			feedback,
-		);
+		await exportVisibleCsv({ series, datasets: [dataset], xAxes: xAxes(10, 19) });
 		expect(picker).toHaveBeenCalledTimes(1);
 		expect(written).toHaveLength(1);
 	});
 
 	it("downloads several visible datasets without asking", async () => {
 		const other: Dataset = { ...dataset, id: "ds-2", name: "other.csv" };
-		await exportVisibleCsv(
-			{
-				series: [...series, { ...series[0], id: "s2", sourceId: "ds-2" }],
-				datasets: [dataset, other],
-				xAxes: xAxes(10, 19),
-			},
-			feedback,
-		);
+		await exportVisibleCsv({
+			series: [...series, { ...series[0], id: "s2", sourceId: "ds-2" }],
+			datasets: [dataset, other],
+			xAxes: xAxes(10, 19),
+		});
 		expect(picker).not.toHaveBeenCalled();
 		expect(names).toEqual(["big-visible.csv", "other-visible.csv"]);
 	});
@@ -179,11 +168,11 @@ describe("with the save picker", () => {
 
 describe("exportDatasetCsv", () => {
 	it("downloads every row and reports success", async () => {
-		await exportDatasetCsv(dataset, feedback);
+		await exportDatasetCsv(dataset);
 		expect(names).toEqual(["big.csv"]);
 		const text = await blobs[0].text();
 		expect(text.trimEnd().split("\r\n")).toHaveLength(N + 1);
-		const [toast] = useNotificationStore.getState().notifications;
+		const [toast] = notificationStore.getState().notifications;
 		expect(toast.kind).toBe("success");
 		expect(toast.message).toMatch(/5,000 rows/);
 	});
@@ -192,8 +181,8 @@ describe("exportDatasetCsv", () => {
 		createSpy.mockImplementation(() => {
 			throw new Error("quota");
 		});
-		await exportDatasetCsv(dataset, feedback);
-		const [toast] = useNotificationStore.getState().notifications;
+		await exportDatasetCsv(dataset);
+		const [toast] = notificationStore.getState().notifications;
 		expect(toast.kind).toBe("error");
 		expect(toast.message).toMatch(/quota/);
 	});
@@ -201,14 +190,11 @@ describe("exportDatasetCsv", () => {
 
 describe("exportVisibleCsv", () => {
 	it("exports only the rows inside the x-axis range", async () => {
-		await exportVisibleCsv(
-			{
-				series,
-				datasets: [dataset],
-				xAxes: xAxes(10, 19),
-			},
-			feedback,
-		);
+		await exportVisibleCsv({
+			series,
+			datasets: [dataset],
+			xAxes: xAxes(10, 19),
+		});
 		expect(names).toEqual(["big-visible.csv"]);
 		const lines = (await blobs[0].text()).trimEnd().split("\r\n");
 		// `Blob.text()` decodes as UTF-8 and so consumes the BOM.
@@ -219,16 +205,13 @@ describe("exportVisibleCsv", () => {
 	});
 
 	it("says so instead of downloading an empty file", async () => {
-		await exportVisibleCsv(
-			{
-				series,
-				datasets: [dataset],
-				xAxes: xAxes(-10, -5),
-			},
-			feedback,
-		);
+		await exportVisibleCsv({
+			series,
+			datasets: [dataset],
+			xAxes: xAxes(-10, -5),
+		});
 		expect(names).toEqual([]);
-		const [toast] = useNotificationStore.getState().notifications;
+		const [toast] = notificationStore.getState().notifications;
 		expect(toast.kind).toBe("info");
 	});
 });

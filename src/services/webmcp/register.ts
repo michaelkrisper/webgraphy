@@ -1,4 +1,4 @@
-import { useGraphStore } from "../../store/useGraphStore";
+import { graphStore } from "../../store/graphStore";
 import { logger } from "../../utils/logger";
 import type { ModelContext } from "./detect";
 import { createTools } from "./tools";
@@ -43,9 +43,9 @@ export function registerWebMcpTools(mc: ModelContext): () => void {
 	};
 
 	let unsubscribe = () => {};
-	if (useGraphStore.getState().isLoaded) start();
+	if (graphStore.getState().isLoaded) start();
 	else
-		unsubscribe = useGraphStore.subscribe((s) => {
+		unsubscribe = graphStore.subscribe((s) => {
 			if (!s.isLoaded) return;
 			unsubscribe();
 			start();

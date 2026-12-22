@@ -235,10 +235,8 @@ export function isEditableTarget(target: EventTarget | null): boolean {
 	);
 }
 
-// Modal dialogs, the axis range popover and the portalled picker popovers
-// (all role="dialog"; the popovers are matched by class as well).
-const KEYBOARD_OWNERS =
-	'[aria-modal="true"], [role="dialog"], .popup-picker-popover';
+// Popovers are only in the document while they are open.
+const KEYBOARD_OWNERS = "dialog[open], [popover]";
 
 /**
  * An open dialog or popover owns the keyboard: window-level chart shortcuts

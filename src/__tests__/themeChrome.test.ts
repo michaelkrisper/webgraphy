@@ -10,7 +10,7 @@ import { hexToRgb } from "../utils/colors";
 
 /**
  * The first paint happens before any script runs, so index.html and the PWA
- * manifest hard-code the chrome colours useTheme.ts sets later. These tests
+ * manifest hard-code the chrome colours ui/theme.js sets later. These tests
  * keep the copies in step with src/themes.ts.
  */
 

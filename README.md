@@ -32,7 +32,7 @@ The user interface is in English.
 
 **Plotting**
 
-- WebGL2 rendering in a worker (`OffscreenCanvas`, main-thread fallback); M4
+- WebGL2 rendering in a worker (`OffscreenCanvas`); M4
   decimation keeps millions of points interactive.
 - Up to 9 X axes and 9 Y axes, linear or logarithmic; numeric, date/time or
   categorical X values.
@@ -70,8 +70,7 @@ The user interface is in English.
   spreadsheets are read in a separate worker. Every column becomes a
   `Float32Array`; dates and large numbers are stored relative to a reference
   point so single precision does not lose resolution.
-- **Rendering** is WebGL2 in a worker via `OffscreenCanvas` (main-thread
-  fallback). Series lines are instanced quads shaded with a capsule SDF, so
+- **Rendering** is WebGL2 in a worker via `OffscreenCanvas`. Series lines are instanced quads shaded with a capsule SDF, so
   widths, joins and dashes do not depend on the driver's line support; grid,
   ticks and all text are WebGL too. M4 decimation with a per-series pyramid
   cache reduces millions of points to what the pixels can show.
@@ -80,8 +79,9 @@ The user interface is in English.
   re-renders the UI.
 - **Calculated columns** are compiled by a small parser (shunting-yard to RPN)
   and evaluated row by row in a worker; there is no `eval`.
-- **UI** is Preact (through `preact/compat`, so the code reads like React),
-  about 10 KB instead of React's 60 KB in the entry bundle.
+- **UI** is plain JavaScript on the browser's own building blocks (`<dialog>`,
+  popovers, CSS anchor positioning), without a framework or any other runtime
+  library.
 - **State** lives in one store (`src/store/`), persisted to IndexedDB and
   validated on load.
 

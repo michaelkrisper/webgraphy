@@ -1,4 +1,4 @@
-import { notify } from "../store/useNotificationStore";
+import { notify } from "../store/notificationStore";
 
 const errorText = (err: unknown) =>
 	err instanceof Error ? err.message : String(err);

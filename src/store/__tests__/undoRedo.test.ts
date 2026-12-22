@@ -7,11 +7,11 @@ import {
 	clearHistory,
 	latestHistoryId,
 	undoIfLatest,
-	useGraphHistory,
-	useGraphStore,
+	graphHistoryStore,
+	graphStore,
 	withHistory,
-} from "../useGraphStore";
-import { useNotificationStore } from "../useNotificationStore";
+} from "../graphStore";
+import { notificationStore } from "../notificationStore";
 import * as formulaClient from "../../workers/formulaClient";
 
 vi.mock("../../services/persistence", () => ({
@@ -61,13 +61,13 @@ const makeSeries = (id: string, sourceId = "ds-1"): SeriesConfig => ({
 	hidden: false,
 });
 
-const store = () => useGraphStore.getState();
-const past = () => useGraphHistory.getState().past;
-const future = () => useGraphHistory.getState().future;
+const store = () => graphStore.getState();
+const past = () => graphHistoryStore.getState().past;
+const future = () => graphHistoryStore.getState().future;
 
 describe("undo/redo", () => {
 	beforeEach(() => {
-		useGraphStore.setState({
+		graphStore.setState({
 			datasets: [],
 			series: [],
 			xAxes: Array.from({ length: 9 }, (_, i) => ({
@@ -92,7 +92,7 @@ describe("undo/redo", () => {
 			isLoaded: true,
 		});
 		clearHistory();
-		useNotificationStore.setState({ notifications: [] });
+		notificationStore.setState({ notifications: [] });
 		vi.clearAllMocks();
 	});
 
@@ -491,13 +491,13 @@ describe("undo/redo", () => {
 		expect(() => store().undo()).not.toThrow();
 		expect(() => store().redo()).not.toThrow();
 		store().setLegendVisible(false);
-		useGraphStore.setState({ isLoaded: false });
+		graphStore.setState({ isLoaded: false });
 		store().undo();
 		expect(store().legendVisible).toBe(false);
 	});
 
 	it("does not record anything before the initial load", () => {
-		useGraphStore.setState({ isLoaded: false });
+		graphStore.setState({ isLoaded: false });
 		store().addDataset(makeDataset("ds-1"));
 		store().setLegendVisible(false);
 		expect(past()).toHaveLength(0);
@@ -528,7 +528,7 @@ describe("undo/redo", () => {
 	it("deleteWithUndo shows a toast whose Undo restores the item", () => {
 		store().addDataset(makeDataset("ds-1", "foo"));
 		deleteWithUndo("foo", () => store().removeDataset("ds-1"));
-		const toast = useNotificationStore.getState().notifications.at(-1);
+		const toast = notificationStore.getState().notifications.at(-1);
 		expect(toast?.message).toBe("Deleted 'foo'");
 		expect(toast?.action?.label).toBe("Undo");
 		toast?.action?.onAction();
@@ -546,7 +546,7 @@ describe("undo/redo", () => {
 		expect(store().series.map((s) => s.id)).toEqual(["s-3"]);
 		expect(past()).toHaveLength(depth + 1);
 
-		const toasts = useNotificationStore.getState().notifications;
+		const toasts = notificationStore.getState().notifications;
 		expect(toasts).toHaveLength(1);
 		expect(toasts[0].message).toBe("Deleted 'Value'");
 		toasts[0].action?.onAction();
@@ -556,13 +556,13 @@ describe("undo/redo", () => {
 	it("deleteWithUndo shows no toast when nothing was deleted", () => {
 		store().setLegendVisible(false);
 		deleteWithUndo("ghost", () => store().removeCalculatedColumn("nope", "x"));
-		expect(useNotificationStore.getState().notifications).toHaveLength(0);
+		expect(notificationStore.getState().notifications).toHaveLength(0);
 	});
 });
 
 describe("log axis scale", () => {
 	beforeEach(() => {
-		useGraphStore.setState({
+		graphStore.setState({
 			datasets: [],
 			series: [],
 			xAxes: Array.from({ length: 9 }, (_, i) => ({

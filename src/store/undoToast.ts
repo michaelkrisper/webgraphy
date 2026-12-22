@@ -1,10 +1,14 @@
 import {
 	latestHistoryId,
 	undoIfLatest,
-	useGraphStore,
+	graphStore,
 	withHistory,
-} from "./useGraphStore";
-import { notify } from "./useNotificationStore";
+} from "./graphStore";
+import { SHORTCUTS, shortcutHint } from "../utils/shortcuts";
+import { notify } from "./notificationStore";
+
+/** Ends the description of every delete button backed by `deleteWithUndo`. */
+export const UNDO_HINT = `Undo in the toast or ${shortcutHint(SHORTCUTS.undo)} restores it`;
 
 /**
  * Runs a delete and, if it recorded a history entry, shows "Deleted 'name'"
@@ -42,7 +46,7 @@ export function removeSeriesWithUndo(
 ): void {
 	deleteWithUndo(name, () =>
 		withHistory(`delete series '${name}'`, () => {
-			const { removeSeries } = useGraphStore.getState();
+			const { removeSeries } = graphStore.getState();
 			for (const id of ids) removeSeries(id);
 		}),
 	);

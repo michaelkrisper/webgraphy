@@ -4,7 +4,7 @@ Guidance for Claude sessions (local, cloud, worktree agents) working in this rep
 
 ## Project
 
-WebGraphy — client-only PWA for high-performance data visualization with WebGL. Preact (React API via `preact/compat`) + TypeScript + Vite. No backend; all data lives in the browser (IndexedDB). Desktop-first: targets Chromium-based desktop browsers. Deployed to https://webgraphy.krisperapps.de/ (own server, root of its own origin) from `main`.
+WebGraphy — client-only PWA for high-performance data visualization with WebGL. Plain JavaScript/TypeScript without runtime libraries, bundled with Vite. No backend; all data lives in the browser (IndexedDB). Desktop-first: targets Chromium-based desktop browsers. Deployed to https://webgraphy.krisperapps.de/ (own server, root of its own origin) from `main`.
 
 ## Commands
 
@@ -24,7 +24,7 @@ Package manager is **npm** (ships with Node >=26). CI runs `npm ci`; locally use
 - Single test by name: `npx vitest run -t "name substring"`
 - Watch: `npx vitest`
 
-`@` is aliased to `./src` (see `vitest.config.ts`). Tests run in jsdom; `src/__tests__/setup.ts` mocks `localStorage`. Vitest runs test files in parallel but benchmarks serially (`fileParallelism` is off only in benchmark mode) and excludes `e2e/`, whose `*.spec.ts` files are Playwright-only.
+Unit tests run in Node; a file that needs a DOM starts with `// @vitest-environment jsdom`. `src/__tests__/setup.ts` pins the display locale. The interface (`src/ui`) has no jsdom tests: `e2e/` tests it in a real browser, and coverage leaves it out. Vitest runs test files in parallel but benchmarks serially (`fileParallelism` is off only in benchmark mode) and excludes `e2e/`, whose `*.spec.ts` files are Playwright-only.
 
 Workflows: `ci.yml` runs a `quality` job (format → lint → coverage test → build → precache check), a containerised Chromium-only `e2e` job, an advisory-but-binding `bench` job, and on `main` uploads `dist` to the server (`server` job, rsync) and tags the next patch (`version` job). `tickets.yml` is the "Linked ticket" check, `automerge.yml` squash-merges green PRs, `release.yml` cuts minor/major releases.
 
@@ -36,16 +36,16 @@ Versioning internals: `scripts/next-version.mjs` derives the next patch from the
 
 File import → **parser web worker** (`src/workers/parser.worker.ts` → `utils/data-parser.ts`) → `ParsedDataset` with columns as **`Float32Array`** → store `addDataset` resolves the x-axis column + axis slot → IndexedDB. XLSX and ODS go through a separate **excel worker** (`workers/excel.worker.ts` → `utils/spreadsheet/`: own ZIP, XML and number-format code), which hands the chosen sheet to the parser as CSV: numbers at full precision, dates as ISO text. The old .xls format is not supported. Calculated columns go through the **formula worker** (`workers/formula.worker.ts` → `utils/formula.ts`). `workers/WorkerClient.ts` is the shared request/response wrapper (id-keyed promises, lazy worker construction); the `*Client.ts` files are its instances. Workers transfer `ArrayBuffer`s (zero-copy); never assume a buffer is still usable after posting.
 
-### State — `src/store/useGraphStore.ts`
+### State — `src/store/graphStore.ts`
 
-Built on the own `store/createStore.ts` (`getState`/`setState`/`subscribe`, `create` adds the selector hook). Single store holding `datasets`, `series`, `xAxes`, `yAxes`, plus UI flags. Key model facts:
+Built on the own `store/createStore.ts` (`getState`/`setState`/`subscribe`). Single store holding `datasets`, `series`, `xAxes`, `yAxes`, plus UI flags. Key model facts:
 
 - There are always **9 fixed x-axis and 9 fixed y-axis slots** (`axis-1`..`axis-9`), created up front. Adding data puts a dataset on an in-use x axis whose x columns are the same kind over a similar range (`pickSharedXAxisId`), else on a free slot; it does not create axes.
 - A **`SeriesConfig`** binds a dataset column (`sourceId` + `yColumn`) to a `yAxisId`. A **`Dataset`** owns one `xAxisColumn`/`xAxisId`.
 - Each axis has `scale: "linear" | "log"`. `utils/axisScale.ts` holds the math: a log axis keeps `min`/`max` in data units (> 0) and does everything positional (pixel mapping, pan, zoom, padding) in "scale space" (log10). Use its helpers rather than hand-rolling `Math.log10`; the series shaders get it as the `u_log_ref` uniform.
 - Persistence is **split and debounced**: `debouncedSaveViewport` (axis min/max, 250ms), `debouncedSaveConfig` (series + toggles, 150ms), `debouncedSaveState` (both), plus `persistence.saveDataset` (debounced per dataset, 300ms). Writes are gated on `isLoaded` and scheduled via `requestIdleCallback`; `flushPendingSaves()` forces them (before an SW-update reload; persistence also flushes on `visibilitychange`). When adding store actions that mutate data, follow the existing pattern of calling the matching debounced saver.
-- **Undo/redo**: `store/history.ts` keeps snapshot stacks (by reference, never copied; same-key edits coalesce). Store actions wrap mutations in `beginHistory`/`commitHistory`, or `withHistory(label, fn)` to fold nested actions into one step — do the same for new user-facing mutations. The viewport is deliberately **not** undoable (`mergeViewport` keeps current axis ranges unless the plotted data changed); viewport back/forward is the separate zoom history (`utils/zoomHistory.ts`, `hooks/useZoomHistory.ts`), recorded only when an interaction settles, never per frame.
-- On startup `loadPersistedState` restores from IndexedDB, else loads demo data (`services/demoData.ts`). Concurrent calls share one in-flight promise (StrictMode runs the startup effect twice).
+- **Undo/redo**: `store/history.ts` keeps snapshot stacks (by reference, never copied; same-key edits coalesce). Store actions wrap mutations in `beginHistory`/`commitHistory`, or `withHistory(label, fn)` to fold nested actions into one step — do the same for new user-facing mutations. The viewport is deliberately **not** undoable (`mergeViewport` keeps current axis ranges unless the plotted data changed); viewport back/forward is the separate zoom history (`utils/zoomHistory.ts`, driven by `ui/viewport.js`), recorded only when an interaction settles, never per frame.
+- On startup `loadPersistedState` restores from IndexedDB, else loads demo data (`services/demoData.ts`).
 
 ### Persistence — `src/services/persistence.ts`
 
@@ -54,25 +54,28 @@ Failures never throw into the UI: save errors (quota included) surface as toasts
 
 Session files (`.webgraphy`, `services/session.ts`, lazily loaded): the whole workspace as one gzip-compressed file — magic + version + JSON header (validated with the same schemas) + raw Float32 column data. Bump `SESSION_FORMAT_VERSION` on incompatible layout changes.
 
-### Rendering — `src/components/Plot/`
+### Rendering — `src/chart/` and `src/workers/render.worker.ts`
 
-The hot path. `ChartContainer.tsx` orchestrates; it does **not** re-render per frame. Everything on screen inside the plot — series, grid, spines, ticks, **and all text** — is WebGL; there is no 2D-canvas axis layer any more.
+Everything on screen inside the plot — series, grid, spines, ticks, **and all text** — is WebGL2 drawn in the render worker through `OffscreenCanvas`; there is no other path. Without WebGL2 `ui/chart.js` explains itself instead.
 
-- `rendererCore.ts` is the framework-free **WebGL2** renderer driving three GLSL ES 3.00 program pairs from `rendererShaders.ts`: `MAIN` (point sprites + screen-space overlay), `LINE` (instanced triangle-capsule series lines), `LABEL` (textured atlas quads). `GLStateCache.ts` caches uniforms/attribs/divisors across programs.
-- It runs inside `workers/render.worker.ts` via `OffscreenCanvas` when supported, else on the main thread — `renderBackend.ts` picks the backend (`WorkerBackend`/`DirectBackend`, StrictMode-safe: a canvas can only be transferred once) and `WebGLRenderer.tsx` is the thin React host that resolves store data into plain renderer inputs.
+- `chart/renderer.js` is the page's side: `setScene` (layout, theme, size), `setSeries`, `draw(ranges)`. It sends each column once, identified by `Float32Array` identity; the worker drops columns the last `series` message did not mention, so never assume it still has them.
+- The worker builds the whole scene itself (`frameScene.ts`: ticks, overlay geometry, labels) from the `SceneContext` (`chartLayout.js`) and the ranges of the frame message. A frame costs the page one small `postMessage`.
+- `rendererCore.ts` drives three GLSL ES 3.00 program pairs from `rendererShaders.ts`: `MAIN` (point sprites + screen-space overlay), `LINE` (instanced triangle-capsule series lines), `LABEL` (textured atlas quads). `GLStateCache.ts` caches uniforms/attribs/divisors across programs.
 - Series lines are never drawn with native `gl.LINES`/`LINE_STRIP` (driver line width caps at 1px on ANGLE/D3D and core profiles). Each segment is an instanced quad expanded in the vertex shader from `gl_VertexID` + per-instance endpoints read straight from the column buffers (4-byte stride/offset trick), shaded with a capsule SDF for AA, real widths, round joins, and dashes. Only 1px overlay primitives (grid/spines/ticks) still use native LINES.
-- Text: `buildLabels.ts` computes the per-frame label list (pure, testable); `labelAtlas.ts` shelf-packs rasterised runs into a shared texture (`OffscreenCanvas` in the worker, DOM canvas on the fallback path) and overflow resets the atlas wholesale.
+- Text: `buildLabels.ts` computes the per-frame label list (pure, testable); `labelAtlas.ts` shelf-packs rasterised runs into a shared texture and overflow resets the atlas wholesale.
 - Decimation is **M4** (`utils/decimation.ts`): pixel-anchored buckets plus an octave-merge pyramid, cached per series in `decimationCache.ts`. A log x axis uses log-uniform buckets (`m4ByLogXFloat32`, widths in decades; x <= 0 never emitted), and the cache keeps separate linear/log slots per x column since their levels would collide.
-- **Context loss / DPR**: both backends cancel `webglcontextlost` via `contextLoss.ts` and rebuild the core from its last inputs on restore. The canvas backing store follows `hooks/useDevicePixelSize.ts` (exact `device-pixel-content-box` size, DPR changes from monitor moves/zoom), not `round(css * devicePixelRatio)`.
-- **Scene building**: the worker rebuilds the whole scene itself via `frameScene.ts` (ticks, overlay geometry, labels) from a slim `SceneContext` that only changes on config/theme/resize. The host stops computing overlay/labels as soon as it has sent that context (`sceneShared()`); before then, and on the main-thread backend, it computes them itself and calls `setOverlay`/`setLabels`. Keep both alive — the early frames use the host path.
-- **Viewport transport**: with `crossOriginIsolated`, `viewportChannel.ts` writes the axis ranges into a `SharedArrayBuffer` behind a seqlock and the worker's rAF loop polls it, so pan/zoom costs zero postMessages. Without it the ranges ride on the `frame` message and the worker derives the scene from those (`fillPostedSnapshot`). `vite.config.ts` sets COOP/COEP on dev and preview only and the production server sends none, so **production takes the postMessage transport** — which is why `e2e/smoke.spec.ts` runs one test with `crossOriginIsolated` stubbed to false.
-- The worker backend mirrors only the columns of live series (keyed by `Float32Array` identity, pruned symmetrically) — never assume the worker has data the last `series` message didn't reference.
-- Pan/zoom and keyboard nav mutate **target ref objects** (`targetXAxes`/`targetYs`), and a `requestAnimationFrame` loop interpolates → redraws imperatively, only writing back to the store when interaction settles (`syncStoreUpdates.ts`). This ref+rAF indirection is deliberate: do not "simplify" it into render-driven state, and avoid adding store subscriptions or React state on the per-frame path.
-- Layout math is extracted into pure, individually-tested modules (`computeAxesLayout`, `buildXAxisLayout`, `axisGutters`, `seriesPrep`, `drawSeries`, `buildOverlay`, `overlayGeometry`, etc.). Prefer adding/adjusting these pure functions over inlining logic into components.
+- **Context loss / DPR**: the worker cancels `webglcontextlost` (`contextLoss.ts`) and rebuilds the core from its last inputs on restore. The canvas follows the exact `device-pixel-content-box` size (`ui/plot.js`), not `round(css * devicePixelRatio)`.
+- Layout math is in pure, individually-tested modules (`chartLayout`, `ranges`, `autoScale`, `buildXAxisLayout`, `axisGutters`, `seriesPrep`, `overlayGeometry`, etc.). Prefer adding/adjusting these over inlining logic into the UI.
 
-### Service worker — `sw/sw.js`, `pwa.ts`
+### Interface — `src/ui/`
 
-Hand-written, no Workbox. The build plugin in `pwa.ts` writes `dist/sw.js` as the file list of the build plus `sw/sw.js`; `cachePolicy` decides per file between precache, kept from first use (fonts of the non-default themes) and never. Each build fills its own cache and takes unchanged files over from the previous one by content hash. `src/registerServiceWorker.ts` offers updates through a toast; a deploy never takes over on its own. The manifest is `public/manifest.webmanifest`.
+No framework. `main.js` starts `app.js`, which puts the page together from modules that each own one part of it for the life of the page.
+
+- `dom.js`: `el(tag, props, ...children)` builds real elements (`on…` props are listeners, `style` is an object because the CSP forbids style attributes). `patch(live, next)` turns the element on screen into the new one, matching children by `key`, so focus, scroll position and typed text survive. `own(node)` marks an element a module keeps and changes itself.
+- `view.js`: `view(build)` gives `{ node, refresh }`; `watch(store, pick, refresh)` refreshes when what `pick` returns changed. Refreshes are collected and run together; `flush()` runs them now.
+- `dialog.js` (native `<dialog>`: `openDialog`, `askConfirm`) and `popover.js` (native popover with CSS anchor positioning: `togglePopover`, `toggleMenu`). Focus, Escape and outside clicks are the browser's. Dialogs that are rarely opened are loaded with `import()`.
+- `viewport.js` owns the ranges on screen. Gestures (`chartInput.js`, `axisZones.js`), fits (`fits.js`) and commands set **target** ranges through `moveTo`; one `requestAnimationFrame` loop eases the **shown** ranges there and calls the `onFrame` listeners (renderer, crosshair, pins, axis zones). Only when everything rests are they written to the store. Do not turn this into store-driven updates.
+- CSS sits next to the module it belongs to and is imported there; `base.css` holds the basics.
 
 ### WebMCP — `src/services/webmcp/`
 
@@ -84,22 +87,22 @@ A re-export facade over `src/utils/formula/`: `parser.ts` (lexer → shunting-ya
 
 ## Conventions
 
-- UI code imports `react`/`react-dom` as usual; `@preact/preset-vite` aliases them to `preact/compat` in the build and in Vitest (`src/__tests__/setup.ts` covers dependencies Node loads itself). Compat differences to keep in mind: text-input `onChange` fires on `input`, portal events bubble through the DOM rather than the component tree, `autoFocus` is unreliable on inputs mounted later (focus via ref), and there is no StrictMode double-invoke.
-- Tests are colocated in `__tests__/` next to the code (also some `*.test.ts` beside source). Pure logic is unit-tested directly; components use Testing Library; accessibility is asserted with `vitest-axe`.
+- New modules are plain `.js` with JSDoc types, checked by `tsc` (`checkJs`). JS modules import each other with the `.js` extension.
+- Use what the browser brings along (dialog, popover, anchor positioning, `ResizeObserver`, CSS nesting) before writing code for it.
+- Tests are colocated in `__tests__/` next to the code (also some `*.test.ts` beside source). Pure logic is unit-tested directly; the interface is tested with Playwright.
 - Numeric column data is `Float32Array`; dates/large numbers use a `refPoint` offset (`isFloat64`) to preserve precision — respect this when reading/writing column data.
-- ESLint flat config (`eslint.config.js`) includes `react-hooks` and `react-refresh` rules; the codebase is lint-clean and CI enforces it.
+- The codebase is lint-clean (`eslint.config.js`) and CI enforces it.
 - Keyboard: every binding is registered in `utils/shortcuts.ts` (`SHORTCUTS`); handlers match against it and the "?" shortcuts dialog renders it, so never hard-code a key elsewhere. Use its `isEditableTarget` to ignore keys typed into inputs.
-- User feedback goes through `notify()` (`store/useNotificationStore.ts`, rendered by `Toaster`): kinds `info`/`success`/`error`, optional action button (e.g. Undo); errors stay until dismissed; repeating the newest toast refreshes it instead of stacking. Prefer toasts, menus and shortcuts over new permanent toolbar buttons.
+- User feedback goes through `notify()` (`store/notificationStore.ts`, rendered by `Toaster`): kinds `info`/`success`/`error`, optional action button (e.g. Undo); errors stay until dismissed; repeating the newest toast refreshes it instead of stacking. Prefer toasts, menus and shortcuts over new permanent toolbar buttons.
 - PNG export (`services/export.ts`) tags the file with a pHYs chunk (`services/pngMetadata.ts`) at 96 dpi × pixel ratio — the chosen dpi for millimetre sizes, 192 dpi for a 2× pixel export.
-- UI text is English. Accessibility: every control needs an accessible name **and** an `aria-description` saying what it does; `src/components/__tests__/ariaDescriptions.test.tsx` enforces it for the rendered UI.
+- UI text is English. Accessibility: every control needs an accessible name **and** an `aria-description` saying what it does; `e2e/controls.spec.ts` enforces it; add new dialogs and menus there.
 - Keep the UI uncluttered: refine, don't redesign; secondary actions go into menus, shortcuts or toasts, not new toolbar icons. The UI term is "Calculated Column".
-- No new dependencies: the goal is an app without third-party runtime libraries. Icons are data in `src/components/icons/` (from Lucide, licence alongside).
+- No new dependencies: the goal is an app without third-party runtime libraries. Icons are data in `src/icons/` (from Lucide, licence alongside).
 
 ## Rules and pitfalls
 
-- Never add JSX `autoFocus` (ESLint forbids it): Preact ignores it on elements mounted after page load; focus via a ref callback.
 - Never draw series with native `gl.LINES`/`LINE_STRIP`: driver line width caps at 1 px on ANGLE/D3D.
-- Never move per-frame pan/zoom state into the store or React state; the ref + rAF loop exists so frames don't re-render.
+- Never move per-frame pan/zoom state into the store; the loop in `ui/viewport.js` exists so frames do not touch the rest of the page.
 - Never generate e2e screenshot baselines locally; only CI's pinned container produces comparable pixels.
 - Never treat a local `bench:check` failure as a regression on a busy machine; CI's run is the binding one.
 - Always keep `persistenceSchemas.ts` in sync with the `Dataset`/`*Config` interfaces: entries the schema rejects are dropped on load. Optional fields keep old session files readable; incompatible layout changes bump `SESSION_FORMAT_VERSION`.

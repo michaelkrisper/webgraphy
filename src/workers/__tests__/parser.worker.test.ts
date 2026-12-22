@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Dataset } from "../../services/persistence";
 import { parseData } from "../../utils/data-parser";

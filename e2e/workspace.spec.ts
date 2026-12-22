@@ -2,12 +2,12 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import {
 	chartLabel,
+	chooseFile,
 	emptyApp,
 	importCsv,
 	importFixture,
 	plotCanvas,
 	seriesRow,
-	useDownloads,
 } from "./helpers";
 
 /**
@@ -165,7 +165,6 @@ test("the log toggle switches a Y axis to a positive log range", async ({
 });
 
 test("a saved session file opens back into the workspace", async ({ page }) => {
-	await useDownloads(page);
 	const { errors } = await emptyApp(page);
 	await importFixture(page);
 
@@ -186,7 +185,7 @@ test("a saved session file opens back into the workspace", async ({ page }) => {
 		/1 data series: Growth\./,
 	);
 
-	await page.getByLabel("Open session file").setInputFiles({
+	await chooseFile(page, {
 		name: download.suggestedFilename(),
 		mimeType: "application/octet-stream",
 		buffer: await readFile(sessionPath),

@@ -1,7 +1,4 @@
-import type {
-	dismissNotification,
-	notify,
-} from "../store/useNotificationStore";
+import { dismissNotification, notify } from "../store/notificationStore";
 import {
 	type CsvTable,
 	csvChunks,
@@ -22,16 +19,6 @@ const SLICE_MS = 12;
 const ROWS_PER_CHUNK = 1000;
 /** Exports above this many rows show a progress toast while they build. */
 const PROGRESS_TOAST_ROWS = 200_000;
-
-/**
- * Toast functions, passed in by the caller. Importing the store here would
- * make this lazy chunk depend on React from the entry, and the
- * bundler answers that by splitting React out of the entry chunk.
- */
-export interface ExportFeedback {
-	notify: typeof notify;
-	dismiss: typeof dismissNotification;
-}
 
 const yieldToMain = () => new Promise<void>((r) => setTimeout(r, 0));
 
@@ -66,7 +53,6 @@ export const CSV_FILE_TYPE: FileTypeFilter = {
 async function exportTable(
 	table: CsvTable,
 	fileName: string,
-	{ notify, dismiss }: ExportFeedback,
 	ask = true,
 ): Promise<void> {
 	const rows = csvRowCount(table);
@@ -95,16 +81,13 @@ async function exportTable(
 			message: `CSV export failed: ${err instanceof Error ? err.message : String(err)}`,
 		});
 	} finally {
-		if (progress) dismiss(progress);
+		if (progress) dismissNotification(progress);
 	}
 }
 
 /** The whole dataset, calculated columns included. */
-export function exportDatasetCsv(
-	ds: Dataset,
-	feedback: ExportFeedback,
-): Promise<void> {
-	return exportTable(datasetCsvTable(ds), csvFileName(ds.name), feedback);
+export function exportDatasetCsv(ds: Dataset): Promise<void> {
+	return exportTable(datasetCsvTable(ds), csvFileName(ds.name));
 }
 
 /**
@@ -114,17 +97,14 @@ export function exportDatasetCsv(
  * single file goes through the save picker: a second picker would no longer
  * have the click's user activation, so several files download instead.
  */
-export async function exportVisibleCsv(
-	input: {
-		series: readonly SeriesConfig[];
-		datasets: readonly Dataset[];
-		xAxes: readonly XAxisConfig[];
-	},
-	feedback: ExportFeedback,
-): Promise<void> {
+export async function exportVisibleCsv(input: {
+	series: readonly SeriesConfig[];
+	datasets: readonly Dataset[];
+	xAxes: readonly XAxisConfig[];
+}): Promise<void> {
 	const tables = visibleCsvTables(input).filter((t) => csvRowCount(t.table) > 0);
 	if (tables.length === 0) {
-		feedback.notify({
+		notify({
 			kind: "info",
 			message: "No plotted data in the visible range",
 		});
@@ -132,11 +112,6 @@ export async function exportVisibleCsv(
 	}
 	const ask = tables.length === 1;
 	for (const { dataset, table } of tables) {
-		await exportTable(
-			table,
-			csvFileName(dataset.name, "-visible"),
-			feedback,
-			ask,
-		);
+		await exportTable(table, csvFileName(dataset.name, "-visible"), ask);
 	}
 }

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Dataset } from "../../services/persistence";
-import { useGraphStore } from "../useGraphStore";
+import { graphStore } from "../graphStore";
 
 // Mock persistence to avoid IndexedDB and LocalStorage issues during tests
 vi.mock("../../services/persistence", () => ({
@@ -19,11 +19,11 @@ vi.mock("../../services/persistence", () => ({
 	},
 }));
 
-describe("useGraphStore Alignment", () => {
+describe("graphStore Alignment", () => {
 	beforeEach(() => {
 		// Reset store state before each test
-		useGraphStore.getState();
-		useGraphStore.setState({
+		graphStore.getState();
+		graphStore.setState({
 			datasets: [],
 			series: [],
 			xAxes: Array.from({ length: 9 }, (_, i) => ({
@@ -94,10 +94,10 @@ describe("useGraphStore Alignment", () => {
 			xAxisId: "",
 		};
 
-		useGraphStore.getState().addDataset(ds1); // Should get axis-1, min: 10, max: 20, xMode: date
-		useGraphStore.getState().addDataset(ds2); // Should get axis-2, min: 100, max: 200, xMode: numeric
+		graphStore.getState().addDataset(ds1); // Should get axis-1, min: 10, max: 20, xMode: date
+		graphStore.getState().addDataset(ds2); // Should get axis-2, min: 100, max: 200, xMode: numeric
 
-		const state1 = useGraphStore.getState();
+		const state1 = graphStore.getState();
 		expect(state1.datasets[0].xAxisId).toBe("axis-1");
 		expect(state1.datasets[1].xAxisId).toBe("axis-2");
 		expect(state1.xAxes[0].min).toBe(10);
@@ -106,9 +106,9 @@ describe("useGraphStore Alignment", () => {
 		expect(state1.xAxes[1].xMode).toBe("numeric");
 
 		// Now re-assign ds2 to axis-1
-		useGraphStore.getState().updateDataset("ds-2", { xAxisId: "axis-1" });
+		graphStore.getState().updateDataset("ds-2", { xAxisId: "axis-1" });
 
-		const state2 = useGraphStore.getState();
+		const state2 = graphStore.getState();
 		expect(state2.datasets[1].xAxisId).toBe("axis-1");
 		// axis-1 should now be updated to ds2's bounds and mode because it was the last one assigned/updated
 		expect(state2.xAxes[0].min).toBe(100);
@@ -140,16 +140,16 @@ describe("useGraphStore Alignment", () => {
 			xAxisId: "",
 		};
 
-		useGraphStore.getState().addDataset(ds1); // axis-1, min: 10, max: 20, xMode: date
+		graphStore.getState().addDataset(ds1); // axis-1, min: 10, max: 20, xMode: date
 
-		const state1 = useGraphStore.getState();
+		const state1 = graphStore.getState();
 		expect(state1.xAxes[0].min).toBe(10);
 		expect(state1.xAxes[0].xMode).toBe("date");
 
 		// Change X-Axis Column to NumericCol
-		useGraphStore.getState().updateDataset("ds-1", { xAxisColumn: "NumericCol" });
+		graphStore.getState().updateDataset("ds-1", { xAxisColumn: "NumericCol" });
 
-		const state2 = useGraphStore.getState();
+		const state2 = graphStore.getState();
 		expect(state2.xAxes[0].min).toBe(50);
 		expect(state2.xAxes[0].max).toBe(60);
 		expect(state2.xAxes[0].xMode).toBe("numeric");

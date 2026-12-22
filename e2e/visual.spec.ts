@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { emptyApp, importCsv } from "./helpers";
 
 /**
  * Screenshot comparison of the rendered plot.
@@ -29,30 +30,12 @@ function fixtureCsv(rows = 500): string {
 }
 
 async function importFixture(page: Page) {
-	await page.addInitScript(() => {
-		indexedDB.deleteDatabase("webgraphy-db");
-		localStorage.clear();
-		// Suppress the demo dataset. Importing on top of it would leave the
-		// random demo series in the picture and defeat the whole exercise.
-		localStorage.setItem("webgraphy-cleared", "1");
-	});
-	await page.goto("/");
-
-	const canvas = page.locator('.plot-area canvas[role="img"]');
-	await expect(canvas).toHaveAttribute("aria-label", /Empty chart/);
-
-	await page.setInputFiles('input[type="file"]', {
-		name: "fixture.csv",
-		mimeType: "text/csv",
-		buffer: Buffer.from(fixtureCsv(), "utf8"),
-	});
-
-	// Exact name: "Import Data Source" in the header also matches loosely.
-	await page.getByRole("button", { name: "Import Data", exact: true }).click();
-
+	await emptyApp(page);
 	// Exactly the two fixture series, nothing else.
-	await expect(canvas).toHaveAttribute(
-		"aria-label",
+	await importCsv(
+		page,
+		"fixture.csv",
+		fixtureCsv(),
 		/2 data series: Sine, Ramp\./,
 	);
 	await page.waitForFunction(() => {

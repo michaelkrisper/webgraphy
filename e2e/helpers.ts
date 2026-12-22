@@ -22,6 +22,18 @@ export function fixtureCsv(rows = 200): string {
 }
 
 /**
+ * Removes the File System Access pickers: a native picker cannot be driven
+ * headless, file inputs and downloads can. Call before the page loads.
+ */
+export async function withoutPickers(page: Page) {
+	await page.addInitScript(() => {
+		const w = window as unknown as Record<string, unknown>;
+		delete w.showSaveFilePicker;
+		delete w.showOpenFilePicker;
+	});
+}
+
+/**
  * Starts from an empty workspace, not the random demo data. The reset runs
  * only on the first navigation of the tab, so a later `page.reload()` sees
  * whatever the app persisted.
@@ -29,6 +41,7 @@ export function fixtureCsv(rows = 200): string {
 export async function emptyApp(page: Page) {
 	const errors: string[] = [];
 	page.on("pageerror", (err) => errors.push(String(err)));
+	await withoutPickers(page);
 	await page.addInitScript(() => {
 		if (sessionStorage.getItem("e2e-reset")) return;
 		sessionStorage.setItem("e2e-reset", "1");
@@ -42,26 +55,16 @@ export async function emptyApp(page: Page) {
 }
 
 /**
- * Removes the File System Access pickers, so saves take the download path a
- * test can observe; a native picker cannot be driven headless. Call before
- * the page loads.
+ * Opens files as the user does. The import dialog comes next for data, the
+ * "Open session?" question for a session.
  */
-export async function useDownloads(page: Page) {
-	await page.addInitScript(() => {
-		const w = window as unknown as Record<string, unknown>;
-		delete w.showSaveFilePicker;
-		delete w.showOpenFilePicker;
-	});
-}
-
-/** Picks a file in the data-source input; the import dialog opens next. */
-export async function chooseDataFile(
+export async function chooseFile(
 	page: Page,
-	file: { name: string; mimeType: string; buffer: Buffer },
+	...files: { name: string; mimeType: string; buffer: Buffer }[]
 ) {
-	// The one behind "Import Data Source"; the sidebar also has a session-only
-	// input, and the empty state its own.
-	await page.locator('.sidebar section input[type="file"]').setInputFiles(file);
+	const chooser = page.waitForEvent("filechooser");
+	await page.getByRole("button", { name: "Import Data Source" }).click();
+	await (await chooser).setFiles(files);
 }
 
 /** Confirms the import dialog with its default settings. */
@@ -77,7 +80,7 @@ export async function importCsv(
 	csv: string,
 	plotted: RegExp,
 ) {
-	await chooseDataFile(page, {
+	await chooseFile(page, {
 		name,
 		mimeType: "text/csv",
 		buffer: Buffer.from(csv, "utf8"),

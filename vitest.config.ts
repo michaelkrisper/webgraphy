@@ -1,5 +1,3 @@
-import path from "node:path";
-import preact from "@preact/preset-vite";
 import { defineConfig } from "vitest/config";
 import { resolveAppVersion } from "./appVersion.ts";
 
@@ -7,15 +5,11 @@ export default defineConfig(({ mode }) => ({
 	define: {
 		__APP_VERSION__: JSON.stringify(resolveAppVersion()),
 	},
-	plugins: [
-		// Same react -> preact/compat aliases as the build; dependencies Vitest
-		// leaves to Node get them in src/__tests__/setup.ts. No HMR or
-		// preact/debug here, so tests run what production runs.
-		preact({ devToolsEnabled: false, prefreshEnabled: false }),
-	],
 	test: {
 		globals: true,
-		environment: "jsdom",
+		// Tests that need a DOM say so: `// @vitest-environment jsdom`. The
+		// interface itself is tested in a real browser (e2e/).
+		environment: "node",
 		setupFiles: ["src/__tests__/setup.ts"],
 		// e2e/ holds Playwright specs. They match Vitest's default *.spec
 		// pattern but must only ever run under `npx playwright test`.
@@ -35,7 +29,8 @@ export default defineConfig(({ mode }) => ({
 		coverage: {
 			provider: "v8",
 			reporter: ["text", "json", "html"],
-			exclude: ["node_modules", "dist", "e2e"],
+			// The interface (src/ui) runs in a real browser only, see e2e/.
+			exclude: ["node_modules", "dist", "e2e", "src/ui", "src/main.js"],
 			// Kept just under the current actuals so coverage can only go up.
 			// Ratchet these when they rise; never lower them.
 			thresholds: {
@@ -44,11 +39,6 @@ export default defineConfig(({ mode }) => ({
 				functions: 93,
 				lines: 96,
 			},
-		},
-	},
-	resolve: {
-		alias: {
-			"@": path.resolve(import.meta.dirname, "./src"),
 		},
 	},
 }));

@@ -1,5 +1,5 @@
 // Self-hosted webfonts — replaces the runtime Google Fonts CDN <link> loads
-// that used to live in useTheme.ts / index.html. Keeping the fonts in-bundle
+// that used to live in index.html. Keeping the fonts in-bundle
 // means: no user IP leaked to Google (GDPR), fonts work offline, and no
 // external round-trip on first paint or theme switch.
 //

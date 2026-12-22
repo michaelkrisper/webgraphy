@@ -658,7 +658,7 @@ describe("evaluateFormulaSync", () => {
 });
 
 describe("evaluateFormulaSync — success paths", () => {
-	// Build worker params the way useGraphStore does: columnData is ordered to
+	// Build worker params the way graphStore does: columnData is ordered to
 	// match compileFormula's usedColumnIndices. `fullColumns` is indexed by the
 	// global column index.
 	function buildParams(

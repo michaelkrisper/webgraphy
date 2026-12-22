@@ -1,8 +1,9 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useNotificationStore } from "../store/useNotificationStore";
+import { notificationStore } from "../store/notificationStore";
 
 const flushPendingSaves = vi.fn().mockResolvedValue(undefined);
-vi.mock("../store/useGraphStore", () => ({ flushPendingSaves }));
+vi.mock("../store/graphStore", () => ({ flushPendingSaves }));
 
 class FakeWorker extends EventTarget {
 	state = "installing";
@@ -30,7 +31,7 @@ class FakeRegistration extends EventTarget {
 	}
 }
 
-const toasts = () => useNotificationStore.getState().notifications;
+const toasts = () => notificationStore.getState().notifications;
 const reload = vi.fn();
 
 describe("registerServiceWorker", () => {
@@ -42,7 +43,7 @@ describe("registerServiceWorker", () => {
 		vi.clearAllMocks();
 		vi.stubEnv("PROD", true);
 		vi.stubGlobal("location", { reload });
-		useNotificationStore.setState({ notifications: [] });
+		notificationStore.setState({ notifications: [] });
 		registration = new FakeRegistration();
 		container = Object.assign(new EventTarget(), {
 			register: vi.fn().mockResolvedValue(registration),
@@ -63,12 +64,12 @@ describe("registerServiceWorker", () => {
 	/** A fresh module, as in a newly opened tab. */
 	async function register() {
 		vi.resetModules();
-		const store = await import("../store/useNotificationStore");
+		const store = await import("../store/notificationStore");
 		const module = await import("../registerServiceWorker");
 		await module.registerServiceWorker();
 		return {
 			interval: module.UPDATE_CHECK_INTERVAL_MS,
-			toasts: () => store.useNotificationStore.getState().notifications,
+			toasts: () => store.notificationStore.getState().notifications,
 		};
 	}
 

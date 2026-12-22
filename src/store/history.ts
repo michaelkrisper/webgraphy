@@ -1,4 +1,4 @@
-import { create } from "./createStore";
+import { createStore } from "./createStore";
 
 /** Oldest entries fall off beyond this, releasing the state they pinned. */
 export const HISTORY_LIMIT = 100;
@@ -29,7 +29,7 @@ export function createHistory<S>(
 	limit = HISTORY_LIMIT,
 	coalesceMs = COALESCE_WINDOW_MS,
 ) {
-	const store = create<HistoryState<S>>(() => ({ past: [], future: [] }));
+	const store = createStore<HistoryState<S>>(() => ({ past: [], future: [] }));
 	let nextId = 0;
 	// Only the entry pushed last may absorb further edits: after an undo/redo
 	// the top of the stack is an unrelated, older entry.

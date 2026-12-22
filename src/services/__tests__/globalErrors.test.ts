@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useNotificationStore } from "../../store/useNotificationStore";
+import { notificationStore } from "../../store/notificationStore";
 import {
 	describeUncaught,
 	installGlobalErrorHandlers,
@@ -7,7 +8,7 @@ import {
 } from "../globalErrors";
 
 function toasts() {
-	return useNotificationStore.getState().notifications;
+	return notificationStore.getState().notifications;
 }
 
 describe("describeUncaught", () => {
@@ -83,13 +84,13 @@ describe("installGlobalErrorHandlers", () => {
 	let uninstall: () => void;
 
 	beforeEach(() => {
-		useNotificationStore.setState({ notifications: [] });
+		notificationStore.setState({ notifications: [] });
 		uninstall = installGlobalErrorHandlers();
 	});
 
 	afterEach(() => {
 		uninstall();
-		useNotificationStore.setState({ notifications: [] });
+		notificationStore.setState({ notifications: [] });
 	});
 
 	it("toasts an unhandled rejection", () => {

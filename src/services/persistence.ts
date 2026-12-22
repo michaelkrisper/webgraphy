@@ -1,4 +1,4 @@
-import { dismissNotification, notify } from "../store/useNotificationStore";
+import { dismissNotification, notify } from "../store/notificationStore";
 import type { AxisScale } from "../utils/axisScale";
 import { logger } from "../utils/logger";
 import { markErrorReported } from "./globalErrors";

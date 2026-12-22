@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	clearHistory,
-	useGraphHistory,
-	useGraphStore,
-} from "../../../store/useGraphStore";
-import { useNotificationStore } from "../../../store/useNotificationStore";
+	graphHistoryStore,
+	graphStore,
+} from "../../../store/graphStore";
+import { notificationStore } from "../../../store/notificationStore";
 import { registerViewportCommands } from "../../../utils/viewportCommands";
 import * as formulaClient from "../../../workers/formulaClient";
 import type { Dataset, SeriesConfig } from "../../persistence";
@@ -134,7 +134,7 @@ const tools = createTools();
 const actions = (({ undo, addCalculatedColumn }) => ({
 	undo,
 	addCalculatedColumn,
-}))(useGraphStore.getState());
+}))(graphStore.getState());
 const call = (name: string, input?: unknown) => {
 	const tool = tools.find((t) => t.name === name);
 	if (!tool) throw new Error(`no tool ${name}`);
@@ -144,8 +144,8 @@ const textOf = async (name: string, input?: unknown) =>
 	(await call(name, input)).content[0].text;
 const jsonOf = async (name: string, input?: unknown) =>
 	JSON.parse(await textOf(name, input));
-const store = () => useGraphStore.getState();
-const toasts = () => useNotificationStore.getState().notifications;
+const store = () => graphStore.getState();
+const toasts = () => notificationStore.getState().notifications;
 
 const expectError = async (name: string, input: unknown, match: RegExp) => {
 	const result = await call(name, input);
@@ -162,7 +162,7 @@ const mountChart = () => {
 };
 
 beforeEach(() => {
-	useGraphStore.setState({
+	graphStore.setState({
 		datasets: [sensor(), lab()],
 		series: [series("s-temp", "Temp"), series("s-y", "y", "axis-2", "ds-2")],
 		...axes(),
@@ -171,11 +171,11 @@ beforeEach(() => {
 		isLoaded: true,
 	});
 	clearHistory();
-	useNotificationStore.setState({ notifications: [] });
+	notificationStore.setState({ notifications: [] });
 });
 
 afterEach(() => {
-	useGraphStore.setState(actions);
+	graphStore.setState(actions);
 	unmountChart?.();
 	unmountChart = null;
 	vi.restoreAllMocks();
@@ -253,19 +253,19 @@ describe("input validation", () => {
 	});
 
 	it("refuses to run before the workspace has loaded", async () => {
-		useGraphStore.setState({ isLoaded: false });
+		graphStore.setState({ isLoaded: false });
 		await expectError("get_workspace", {}, /still loading/);
 	});
 
 	it("turns unexpected exceptions into error text", async () => {
 		await call("plot_column", { dataset: "ds-1", column: "Flow" });
-		useGraphStore.setState({
+		graphStore.setState({
 			undo: () => {
 				throw new Error("boom");
 			},
 		});
 		await expectError("undo", {}, /boom/);
-		useGraphStore.setState({
+		graphStore.setState({
 			undo: () => {
 				throw "kaput";
 			},
@@ -354,7 +354,7 @@ describe("get_workspace", () => {
 	});
 
 	it("reports a differing point color and a hidden series", async () => {
-		useGraphStore.setState({
+		graphStore.setState({
 			series: [{ ...series("s1", "Temp"), pointColor: "#00ff00", hidden: true }],
 		});
 		const ws = await jsonOf("get_workspace");
@@ -430,7 +430,7 @@ describe("get_column_statistics", () => {
 			xAxisColumn: "t",
 			xAxisId: "axis-3",
 		};
-		useGraphStore.setState({ datasets: [sensor(), lab(), ramp] });
+		graphStore.setState({ datasets: [sensor(), lab(), ramp] });
 		const byDate = await jsonOf("get_column_statistics", {
 			dataset: "ds-3",
 			column: "v",
@@ -532,13 +532,13 @@ describe("get_column_statistics", () => {
 	});
 
 	it("resolves unique dataset names and refuses ambiguous ones", async () => {
-		useGraphStore.setState({ datasets: [lab("a"), lab("b")] });
+		graphStore.setState({ datasets: [lab("a"), lab("b")] });
 		await expectError(
 			"get_column_statistics",
 			{ dataset: "Lab", column: "y" },
 			/Several datasets are named "Lab"; pass the id instead: a, b/,
 		);
-		useGraphStore.setState({ datasets: [] });
+		graphStore.setState({ datasets: [] });
 		await expectError(
 			"get_column_statistics",
 			{ dataset: "Lab", column: "y" },
@@ -591,7 +591,7 @@ describe("plot_column", () => {
 			yAxisId: "axis-3",
 		});
 		expect(out.series.id).toBe(added?.id);
-		expect(useGraphHistory.getState().past.at(-1)?.label).toBe(
+		expect(graphHistoryStore.getState().past.at(-1)?.label).toBe(
 			"add series 'Flow'",
 		);
 
@@ -630,7 +630,7 @@ describe("plot_column", () => {
 			{ dataset: "ds-1", column: "Temp", yAxis: 1 },
 			/already plotted/,
 		);
-		useGraphStore.setState({
+		graphStore.setState({
 			series: Array.from({ length: 9 }, (_, i) =>
 				series(`s${i}`, "Temp", `axis-${i + 1}`),
 			),
@@ -661,7 +661,7 @@ describe("remove_series", () => {
 			{ series: "nope" },
 			/No series "nope". Series: "Temp" \(id s-temp\), "y" \(id s-y\)/,
 		);
-		useGraphStore.setState({
+		graphStore.setState({
 			series: [series("a", "Temp"), series("b", "Temp", "axis-2")],
 		});
 		await expectError(
@@ -689,13 +689,13 @@ describe("set_series_style", () => {
 			lineColor: "#aabbcc",
 			pointColor: "#aabbcc",
 		});
-		expect(useGraphHistory.getState().past).toHaveLength(1);
+		expect(graphHistoryStore.getState().past).toHaveLength(1);
 	});
 
 	it("hides and shows, folding a restyle into the same step", async () => {
 		await call("set_series_style", { series: "s-temp", visible: false });
 		expect(store().series[0].hidden).toBe(true);
-		expect(useGraphHistory.getState().past.at(-1)?.label).toBe(
+		expect(graphHistoryStore.getState().past.at(-1)?.label).toBe(
 			"hide series 'Temp'",
 		);
 
@@ -708,14 +708,14 @@ describe("set_series_style", () => {
 			hidden: false,
 			lineColor: "#123456",
 		});
-		expect(useGraphHistory.getState().past.at(-1)?.label).toBe(
+		expect(graphHistoryStore.getState().past.at(-1)?.label).toBe(
 			"restyle series 'Temp'",
 		);
 
 		// Already visible: no visibility step is recorded.
-		const n = useGraphHistory.getState().past.length;
+		const n = graphHistoryStore.getState().past.length;
 		await call("set_series_style", { series: "s-temp", visible: true });
-		expect(useGraphHistory.getState().past).toHaveLength(n);
+		expect(graphHistoryStore.getState().past).toHaveLength(n);
 	});
 
 	it("refuses an empty change, an invisible style and bad colors", async () => {
@@ -748,7 +748,7 @@ describe("set_series_style", () => {
 		});
 		expect(out.series).toMatchObject({ lineWidth: 2.5 });
 		expect(store().series[0].lineWidth).toBe(2.5);
-		expect(useGraphHistory.getState().past.at(-1)?.label).toBe(
+		expect(graphHistoryStore.getState().past.at(-1)?.label).toBe(
 			"change line width of 'Temp'",
 		);
 
@@ -781,7 +781,7 @@ describe("set_axis", () => {
 			max: T0 + 100,
 		});
 		// A view change, not an undo step.
-		expect(useGraphHistory.getState().past).toHaveLength(0);
+		expect(graphHistoryStore.getState().past).toHaveLength(0);
 	});
 
 	it("changes nothing when the chart is not mounted", async () => {
@@ -796,7 +796,7 @@ describe("set_axis", () => {
 	it("switches the scale and sets an X title, undoably", async () => {
 		const out = await jsonOf("set_axis", { axis: "y", slot: 2, scale: "log" });
 		expect(out.axis).toMatchObject({ slot: 2, scale: "log" });
-		expect(useGraphHistory.getState().past.at(-1)?.label).toBe(
+		expect(graphHistoryStore.getState().past.at(-1)?.label).toBe(
 			"set Y axis 2 to log scale",
 		);
 		expect(toasts().at(-1)?.message).toBe("AI agent: set Y axis 2 to log scale");
@@ -808,7 +808,7 @@ describe("set_axis", () => {
 			title: " Depth ",
 		});
 		expect(store().xAxes[1]).toMatchObject({ scale: "log", name: "Depth" });
-		expect(useGraphHistory.getState().past.at(-1)?.label).toBe("edit X axis 2");
+		expect(graphHistoryStore.getState().past.at(-1)?.label).toBe("edit X axis 2");
 
 		const reset = await jsonOf("set_axis", { axis: "x", slot: 2, title: "" });
 		expect(reset.axis.title).toBe("x");
@@ -892,7 +892,7 @@ describe("fit_all", () => {
 
 	it("needs something plotted", async () => {
 		mountChart();
-		useGraphStore.setState({ series: [] });
+		graphStore.setState({ series: [] });
 		await expectError("fit_all", {}, /Nothing is plotted/);
 	});
 
@@ -1019,7 +1019,7 @@ describe("add_calculated_column", () => {
 			{ dataset: "ds-1", name: "Ratio", formula: "[Temp] / 0" },
 			/Division by zero everywhere/,
 		);
-		useGraphStore.setState({
+		graphStore.setState({
 			addCalculatedColumn: vi.fn().mockResolvedValue({ success: false }),
 		});
 		await expectError(

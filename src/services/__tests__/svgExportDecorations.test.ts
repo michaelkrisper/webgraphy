@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { THEMES } from "../../themes";
 import { estimateTextWidth, type Rect, rectsIntersect } from "../exportLayout";

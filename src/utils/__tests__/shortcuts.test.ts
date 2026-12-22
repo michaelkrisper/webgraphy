@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	anyKeyPressed,
@@ -81,9 +82,8 @@ describe("overlayOwnsKeyboard", () => {
 	});
 
 	it.each([
-		['<div role="dialog" aria-modal="true"></div>', "a modal dialog"],
-		['<form role="dialog"></form>', "the axis range popover"],
-		['<div class="popup-picker-popover"></div>', "a picker popover"],
+		["<dialog open></dialog>", "a modal dialog"],
+		["<div popover></div>", "a popover"],
 	])("is true while %s is open (%s)", (html) => {
 		document.body.innerHTML = html;
 		expect(overlayOwnsKeyboard()).toBe(true);
@@ -91,7 +91,7 @@ describe("overlayOwnsKeyboard", () => {
 
 	it("checks the given document", () => {
 		const doc = document.implementation.createHTMLDocument();
-		doc.body.innerHTML = '<div aria-modal="true"></div>';
+		doc.body.innerHTML = "<dialog open></dialog>";
 		expect(overlayOwnsKeyboard(doc)).toBe(true);
 		expect(overlayOwnsKeyboard()).toBe(false);
 	});

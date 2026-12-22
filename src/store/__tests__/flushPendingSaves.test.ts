@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { persistence } from "../../services/persistence";
-import { flushPendingSaves, useGraphStore } from "../useGraphStore";
+import { flushPendingSaves, graphStore } from "../graphStore";
 
 vi.mock("../../services/persistence", () => ({
 	persistence: {
@@ -16,7 +16,7 @@ describe("flushPendingSaves", () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
 		vi.clearAllMocks();
-		useGraphStore.setState({ isLoaded: true });
+		graphStore.setState({ isLoaded: true });
 	});
 
 	afterEach(() => {
@@ -24,7 +24,7 @@ describe("flushPendingSaves", () => {
 	});
 
 	it("writes the pending viewport/config now and cancels the debounced write", async () => {
-		useGraphStore.getState().updateXAxis("axis-1", { min: 5, max: 7 });
+		graphStore.getState().updateXAxis("axis-1", { min: 5, max: 7 });
 		await flushPendingSaves();
 
 		expect(persistence.saveAppState).toHaveBeenCalledWith(
@@ -32,7 +32,7 @@ describe("flushPendingSaves", () => {
 				xAxes: expect.arrayContaining([
 					expect.objectContaining({ id: "axis-1", min: 5, max: 7 }),
 				]),
-				series: useGraphStore.getState().series,
+				series: graphStore.getState().series,
 			}),
 		);
 		expect(persistence.flushAll).toHaveBeenCalled();
@@ -43,7 +43,7 @@ describe("flushPendingSaves", () => {
 	});
 
 	it("does not write app state before persisted state has loaded", async () => {
-		useGraphStore.setState({ isLoaded: false });
+		graphStore.setState({ isLoaded: false });
 		await flushPendingSaves();
 		expect(persistence.saveAppState).not.toHaveBeenCalled();
 		expect(persistence.flushAll).toHaveBeenCalled();

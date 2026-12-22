@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import { emptyApp, importCsv, plotCanvas } from "./helpers";
 
 /**
- * WebGL context loss and restore, on both render backends.
+ * WebGL context loss and restore in the render worker.
  *
  * A GPU process crash or driver reset loses the context; the plot has to come
  * back on its own once the browser restores it. WEBGL_lose_context simulates
@@ -16,7 +17,6 @@ const POLL = { timeout: 30_000 };
 declare global {
 	interface Window {
 		__renderWorkers?: Worker[];
-		__loseExt?: WEBGL_lose_context | null;
 	}
 }
 
@@ -30,30 +30,10 @@ function fixtureCsv(rows = 200): string {
 }
 
 async function bootApp(page: Page) {
-	const errors: string[] = [];
-	page.on("pageerror", (err) => errors.push(String(err)));
-	await page.addInitScript(() => {
-		indexedDB.deleteDatabase("webgraphy-db");
-		localStorage.clear();
-		localStorage.setItem("webgraphy-cleared", "1");
-	});
-	await page.goto("/");
-	await expect(plotCanvas(page)).toHaveAttribute("aria-label", /Empty chart/);
-	await page.setInputFiles('input[type="file"]', {
-		name: "fixture.csv",
-		mimeType: "text/csv",
-		buffer: Buffer.from(fixtureCsv(), "utf8"),
-	});
-	await page.getByRole("button", { name: "Import Data", exact: true }).click();
-	await expect(plotCanvas(page)).toHaveAttribute(
-		"aria-label",
-		/1 data series: Sine\./,
-	);
+	const { errors } = await emptyApp(page);
+	await importCsv(page, "fixture.csv", fixtureCsv(), /1 data series: Sine\./);
 	return { errors };
 }
-
-const plotCanvas = (page: Page) =>
-	page.locator('.plot-area canvas[role="img"]');
 
 /** Base64 PNG of the plot canvas as composited on screen. */
 async function shot(page: Page): Promise<string> {
@@ -127,9 +107,8 @@ async function expectRestored(
 	expect(await pixelDiff(page, before)).toBeGreaterThan(0.01);
 
 	await loseContext();
-	// Pan while lost: the store moves on, but nothing can be drawn. What the
-	// canvas shows meanwhile differs per backend (a DOM canvas goes blank, a
-	// worker's placeholder keeps its last frame) — neither is the panned view.
+	// Pan while lost: the store moves on, but nothing can be drawn; the canvas
+	// keeps its last frame.
 	const label = () => plotCanvas(page).getAttribute("aria-label");
 	const labelBefore = await label();
 	const box = (await page.locator(".plot-area").boundingBox())!;
@@ -184,37 +163,6 @@ test("the worker-rendered plot comes back after a WebGL context loss", async ({
 		page,
 		() => send(false),
 		() => send(true),
-	);
-	expect(errors, `page errors: ${errors.join(" | ")}`).toEqual([]);
-});
-
-test("the main-thread plot comes back after a WebGL context loss", async ({
-	page,
-}) => {
-	// Without OffscreenCanvas the renderer falls back to the main thread,
-	// where the page can reach the context directly.
-	await page.addInitScript(() => {
-		delete (HTMLCanvasElement.prototype as Partial<HTMLCanvasElement>)
-			.transferControlToOffscreen;
-	});
-	const { errors } = await bootApp(page);
-
-	await expectRestored(
-		page,
-		() =>
-			page.evaluate(() => {
-				const canvas = document.querySelector(
-					'.plot-area canvas[role="img"]',
-				) as HTMLCanvasElement;
-				// Same type as the renderer's: returns its existing context.
-				const gl = canvas.getContext("webgl2");
-				window.__loseExt = gl?.getExtension("WEBGL_lose_context") ?? null;
-				window.__loseExt?.loseContext();
-			}),
-		() =>
-			page.evaluate(() => {
-				window.__loseExt?.restoreContext();
-			}),
 	);
 	expect(errors, `page errors: ${errors.join(" | ")}`).toEqual([]);
 });
