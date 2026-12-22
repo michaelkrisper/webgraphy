@@ -2,9 +2,9 @@
  * Single source of truth for all formula-engine functions and constants.
  *
  * Consumed by:
- *   - utils/formula.ts          → lexer keyword recognition + runtime
- *   - hooks/useFormulaEditor.ts → autocomplete entries
- *   - components/.../FormulaReference.tsx → searchable in-modal help panel
+ *   - utils/formula.ts → lexer keyword recognition + runtime
+ *   - ui/formulaText.js → autocomplete entries
+ *   - ui/formulaReference.js → searchable in-modal help panel
  *
  * Keep this list authoritative — do not add functions in the lexer
  * without an entry here.
@@ -776,3 +776,27 @@ export function resolveLegacyName(
 
 	return null;
 }
+
+/** Spelling shown and inserted, where it is not the lower-case name. */
+const DISPLAY_NAMES: Record<string, string> = {
+	rollingc: "rollingC",
+	rollingr: "rollingR",
+	rollingtime: "rollingTime",
+	rollingtimec: "rollingTimeC",
+	rollingtimer: "rollingTimeR",
+	rollingmed: "rollingMed",
+	rollingstd: "rollingStd",
+	rollingmin: "rollingMin",
+	rollingmax: "rollingMax",
+	avgday: "avgDay",
+	avghour: "avgHour",
+	avgminute: "avgMinute",
+	avgsecond: "avgSecond",
+	sumday: "sumDay",
+	sumhour: "sumHour",
+	summinute: "sumMinute",
+	sumsecond: "sumSecond",
+};
+
+export const displayName = ({ name }: { name: string }): string =>
+	DISPLAY_NAMES[name] ?? name;

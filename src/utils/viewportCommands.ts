@@ -1,5 +1,5 @@
 // Lets code outside the plot (the WebMCP tools) drive the viewport without a
-// store write: ranges and fits must go through ChartContainer's target refs
+// store write: ranges and fits must go through the chart's targets
 // and rAF loop, so the mounted chart registers its handlers here.
 
 export interface ViewportCommands {

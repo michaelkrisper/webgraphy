@@ -6,7 +6,7 @@ import {
 	getOrComputeMonotonicity,
 	getOrComputeSegments,
 	type SegmentCache,
-} from "../components/Plot/seriesPrep";
+} from "../chart/seriesPrep";
 import { controlWorkload } from "./control";
 import { LARGE, makeGappySeries, makeSeries } from "./fixtures";
 

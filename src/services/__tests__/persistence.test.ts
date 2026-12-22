@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Dataset } from "../persistence";
 
@@ -512,10 +513,8 @@ describe("persistence", () => {
 			const openDBMockInner = vi.mocked(idbMock.openDB);
 			openDBMockInner.mockResolvedValueOnce(mockDb);
 			const persistenceModule = await import("../persistence");
-			const { useNotificationStore } = await import(
-				"../../store/useNotificationStore"
-			);
-			useNotificationStore.setState({ notifications: [] });
+			const { notificationStore } = await import("../../store/notificationStore");
+			notificationStore.setState({ notifications: [] });
 
 			try {
 				await expect(
@@ -525,7 +524,7 @@ describe("persistence", () => {
 					id: "1",
 					error: expect.any(Error),
 				});
-				expect(useNotificationStore.getState().notifications).toEqual([
+				expect(notificationStore.getState().notifications).toEqual([
 					expect.objectContaining({ kind: "error" }),
 				]);
 			} finally {
@@ -605,11 +604,9 @@ describe("persistence", () => {
 		});
 
 		beforeEach(async () => {
-			const { useNotificationStore } = await import(
-				"../../store/useNotificationStore"
-			);
-			useNotificationStore.setState({ notifications: [] });
-			notifications = () => useNotificationStore.getState().notifications;
+			const { notificationStore } = await import("../../store/notificationStore");
+			notificationStore.setState({ notifications: [] });
+			notifications = () => notificationStore.getState().notifications;
 			errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 		});
 
@@ -1138,10 +1135,8 @@ describe("persistence", () => {
 			});
 			vi.resetModules();
 			const openDB = vi.mocked((await import("../idb")).openDB);
-			const { useNotificationStore } = await import(
-				"../../store/useNotificationStore"
-			);
-			useNotificationStore.setState({ notifications: [] });
+			const { notificationStore } = await import("../../store/notificationStore");
+			notificationStore.setState({ notifications: [] });
 			const tab = (await import("../persistence")).persistence;
 			const db = {
 				put: vi.fn().mockResolvedValue(undefined),
@@ -1149,7 +1144,7 @@ describe("persistence", () => {
 			};
 			openDB.mockResolvedValue(db as never);
 			const toasts = () =>
-				useNotificationStore.getState().notifications as unknown as Toast[];
+				notificationStore.getState().notifications as unknown as Toast[];
 			return { persistence: tab, db, toasts };
 		}
 

@@ -1,11 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-	type AxisRangeEntry,
 	createZoomHistory,
 	type RangeTargets,
-	reachedRanges,
 	restoreTargets,
-	snapshotFromTargets,
 	type ViewportSnapshot,
 } from "../zoomHistory";
 
@@ -97,25 +94,6 @@ describe("createZoomHistory", () => {
 	});
 });
 
-describe("snapshotFromTargets", () => {
-	it("takes pending targets over the stored ranges", () => {
-		const s = snapshotFromTargets(
-			[
-				{ id: "axis-1", min: 0, max: 10 },
-				{ id: "axis-2", min: 5, max: 6 },
-			],
-			[{ id: "axis-1", min: 1, max: 100, scale: "log" }],
-			{ "axis-1": { min: 2, max: 3 } },
-			{},
-		);
-		expect(s.xAxes).toEqual([
-			{ id: "axis-1", min: 2, max: 3, scale: undefined },
-			{ id: "axis-2", min: 5, max: 6 },
-		]);
-		expect(s.yAxes[0]).toMatchObject({ min: 1, max: 100, scale: "log" });
-	});
-});
-
 describe("restoreTargets", () => {
 	it("points the targets at the snapshot and reports what moves", () => {
 		const tx: RangeTargets = { "axis-1": { min: 4, max: 6 } };
@@ -172,20 +150,5 @@ describe("restoreTargets", () => {
 		};
 		restoreTargets(view(5, 6), current, tx, {});
 		expect(Object.keys(tx)).toEqual(["axis-1"]);
-	});
-});
-
-describe("reachedRanges", () => {
-	const axes = (min: number, max: number): AxisRangeEntry[] => [
-		{ id: "axis-1", min, max },
-	];
-	it("matches within floating-point noise only", () => {
-		const dest = { x: { "axis-1": { min: 1e9, max: 1e9 + 10 } }, y: {} };
-		expect(
-			reachedRanges({ xAxes: axes(1e9 + 1e-3, 1e9 + 10), yAxes: [] }, dest),
-		).toBe(true);
-		expect(
-			reachedRanges({ xAxes: axes(1e9 + 5, 1e9 + 10), yAxes: [] }, dest),
-		).toBe(false);
 	});
 });

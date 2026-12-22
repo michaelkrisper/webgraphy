@@ -1,9 +1,13 @@
 // src/utils/keyboard.ts
-import type { useGraphStore } from "../store/useGraphStore";
 import { type AxisScale, mapRangeInScale } from "./axisScale";
 import { anyKeyPressed, hasKey, SHORTCUTS } from "./shortcuts";
 
 type Range = { min: number; max: number };
+type Axis = Range & { id: string; scale?: AxisScale };
+interface Axes {
+	xAxes: readonly Axis[];
+	yAxes: readonly Axis[];
+}
 
 /** Fraction of the visible range one keyboard pan step moves. */
 const PAN_STEP = 0.05;
@@ -20,7 +24,7 @@ export type AxisStep = "pan-" | "pan+" | "zoom-in" | "zoom-out";
  */
 export function stepAxisTarget(
 	targets: Record<string, Range>,
-	axis: { id: string; min: number; max: number; scale?: AxisScale },
+	axis: Axis,
 	step: AxisStep,
 ): void {
 	const t = targets[axis.id] || { min: axis.min, max: axis.max };
@@ -68,7 +72,7 @@ export function releaseNavigationKeys(keys: Set<string>): void {
 }
 
 export const applyKeyboardPan = (
-	state: ReturnType<typeof useGraphStore.getState>,
+	state: Axes,
 	keys: Set<string>,
 	targetXAxes: Record<string, Range>,
 	targetYs: Record<string, Range>,
@@ -97,7 +101,7 @@ export const applyKeyboardPan = (
  * Returns true if a zoom update was triggered.
  */
 export const applyKeyboardZoom = (
-	state: ReturnType<typeof useGraphStore.getState>,
+	state: Axes,
 	keys: Set<string>,
 	targetXAxes: Record<string, Range>,
 	targetYs: Record<string, Range>,

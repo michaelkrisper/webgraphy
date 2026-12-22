@@ -3,15 +3,15 @@
 // exports, downloads or deletes data. Mutations go through the store actions,
 // so they are undoable and persisted exactly like the same edit in the UI.
 
-import { describeChart } from "../../components/Plot/chartDescription";
+import { describeChart } from "../../chart/chartDescription";
 import {
 	latestHistoryId,
 	undoIfLatest,
-	useGraphHistory,
-	useGraphStore,
+	graphHistoryStore,
+	graphStore,
 	withHistory,
-} from "../../store/useGraphStore";
-import { notify } from "../../store/useNotificationStore";
+} from "../../store/graphStore";
+import { notify } from "../../store/notificationStore";
 import { DEFAULT_X_AXIS_ID } from "../../utils/axisCalculations";
 import { parseAxisValue, validateAxisRange } from "../../utils/axisRange";
 import { getColumnIndex } from "../../utils/columns";
@@ -86,7 +86,7 @@ function defineTool<I>(spec: ToolSpec<I>): ModelContextTool {
 		async execute(input) {
 			const invalid = validateInput(spec.inputSchema, input);
 			if (invalid) return failure(invalid);
-			if (!useGraphStore.getState().isLoaded)
+			if (!graphStore.getState().isLoaded)
 				return failure("WebGraphy is still loading; try again in a moment");
 			try {
 				return await spec.run((input ?? {}) as I);
@@ -100,7 +100,7 @@ function defineTool<I>(spec: ToolSpec<I>): ModelContextTool {
 // --- Lookups -----------------------------------------------------------------
 
 function findDataset(ref: string): Dataset {
-	const { datasets } = useGraphStore.getState();
+	const { datasets } = graphStore.getState();
 	const byId = datasets.find((d) => d.id === ref);
 	if (byId) return byId;
 	const byName = datasets.filter((d) => d.name === ref);
@@ -131,7 +131,7 @@ function findColumn(
 const seriesName = (s: SeriesConfig) => s.name || s.yColumn;
 
 function findSeries(ref: string): SeriesConfig {
-	const { series } = useGraphStore.getState();
+	const { series } = graphStore.getState();
 	const byId = series.find((s) => s.id === ref);
 	if (byId) return byId;
 	const byName = series.filter((s) => seriesName(s) === ref);
@@ -233,7 +233,7 @@ function describeYAxis(a: YAxisConfig, series: readonly SeriesConfig[]) {
 function announce(before: number | undefined): void {
 	const id = latestHistoryId();
 	if (id === undefined || id === before) return;
-	const label = useGraphHistory.getState().past.at(-1)?.label;
+	const label = graphHistoryStore.getState().past.at(-1)?.label;
 	notify({
 		kind: "info",
 		message: `AI agent: ${label}`,
@@ -309,8 +309,8 @@ export function createTools(): ModelContextTool[] {
 			readOnly: true,
 			untrusted: true,
 			run() {
-				const s = useGraphStore.getState();
-				const { past, future } = useGraphHistory.getState();
+				const s = graphStore.getState();
+				const { past, future } = graphHistoryStore.getState();
 				return ok({
 					summary: `${describeChart(s)} ${s.datasets.length} dataset(s), ${s.series.length} series.`,
 					datasets: s.datasets.map((d) => ({
@@ -483,7 +483,7 @@ export function createTools(): ModelContextTool[] {
 				additionalProperties: false,
 			},
 			run(input) {
-				const s = useGraphStore.getState();
+				const s = graphStore.getState();
 				const ds = findDataset(input.dataset);
 				const { name, col } = findColumn(ds, input.column);
 				if (name === ds.xAxisColumn)
@@ -541,7 +541,7 @@ export function createTools(): ModelContextTool[] {
 			},
 			run(input) {
 				const series = findSeries(input.series);
-				agentChange(() => useGraphStore.getState().removeSeries(series.id));
+				agentChange(() => graphStore.getState().removeSeries(series.id));
 				return ok(`Removed series "${seriesName(series)}".`);
 			},
 		}),
@@ -611,7 +611,7 @@ export function createTools(): ModelContextTool[] {
 						'lineStyle and pointStyle cannot both be "none"; use visible: false to hide the series',
 					);
 				const toggle = input.visible != null && input.visible === !!series.hidden;
-				const { updateSeries, updateSeriesVisibility } = useGraphStore.getState();
+				const { updateSeries, updateSeriesVisibility } = graphStore.getState();
 				const apply = () => {
 					if (restyle) updateSeries(series.id, updates);
 					if (toggle) updateSeriesVisibility(series.id, !input.visible);
@@ -621,9 +621,7 @@ export function createTools(): ModelContextTool[] {
 						? withHistory(`restyle series '${seriesName(series)}'`, apply)
 						: apply(),
 				);
-				const next = useGraphStore
-					.getState()
-					.series.find((s) => s.id === series.id);
+				const next = graphStore.getState().series.find((s) => s.id === series.id);
 				return ok({
 					message: `Updated series "${seriesName(series)}".`,
 					series: next && describeSeries(next),
@@ -660,7 +658,7 @@ export function createTools(): ModelContextTool[] {
 				additionalProperties: false,
 			},
 			run(input) {
-				const s = useGraphStore.getState();
+				const s = graphStore.getState();
 				const id = `axis-${input.slot}`;
 				const label = `${input.axis.toUpperCase()} axis ${input.slot}`;
 				const axis =
@@ -718,7 +716,7 @@ export function createTools(): ModelContextTool[] {
 				);
 				const range = next;
 				if (range) runViewportCommand((c) => c.applyRange(input.axis, id, range));
-				const after = useGraphStore.getState();
+				const after = graphStore.getState();
 				const updated =
 					input.axis === "x"
 						? describeXAxis(
@@ -740,7 +738,7 @@ export function createTools(): ModelContextTool[] {
 				"Zooms every axis in use to fit its data, like the Fit All button. A view change: Alt+Left steps back to the previous view. The view eases into place; read the new ranges with get_workspace afterwards.",
 			inputSchema: noInput,
 			run() {
-				if (useGraphStore.getState().series.length === 0)
+				if (graphStore.getState().series.length === 0)
 					throw new ToolError("Nothing is plotted; plot a column first");
 				if (!runViewportCommand((c) => c.fitAll()))
 					throw new ToolError(NOT_MOUNTED);
@@ -790,16 +788,14 @@ export function createTools(): ModelContextTool[] {
 						);
 				}
 				const before = latestHistoryId();
-				const knownIds = new Set(
-					useGraphStore.getState().datasets.map((d) => d.id),
-				);
-				const result = await useGraphStore
+				const knownIds = new Set(graphStore.getState().datasets.map((d) => d.id));
+				const result = await graphStore
 					.getState()
 					.addCalculatedColumn(ds.id, name, input.formula);
 				if (!result.success)
 					throw new ToolError(result.error ?? "Calculation failed");
 				announce(before);
-				const after = useGraphStore.getState().datasets;
+				const after = graphStore.getState().datasets;
 				const updated = after.find((d) => d.id === ds.id);
 				const idx = updated ? updated.columns.indexOf(name) : -1;
 				if (updated && idx !== -1)
@@ -826,9 +822,9 @@ export function createTools(): ModelContextTool[] {
 				"Undoes the most recent change to the workspace (by the user or an agent), like Ctrl+Z. get_workspace reports what it would undo.",
 			inputSchema: noInput,
 			run() {
-				const label = useGraphHistory.getState().past.at(-1)?.label;
+				const label = graphHistoryStore.getState().past.at(-1)?.label;
 				if (!label) return ok("Nothing to undo.");
-				useGraphStore.getState().undo();
+				graphStore.getState().undo();
 				notify({ kind: "info", message: `AI agent undid: ${label}` });
 				return ok(`Undid "${label}".`);
 			},
@@ -841,9 +837,9 @@ export function createTools(): ModelContextTool[] {
 				"Redoes the change most recently undone, like Ctrl+Y. get_workspace reports what it would redo.",
 			inputSchema: noInput,
 			run() {
-				const label = useGraphHistory.getState().future.at(-1)?.label;
+				const label = graphHistoryStore.getState().future.at(-1)?.label;
 				if (!label) return ok("Nothing to redo.");
-				useGraphStore.getState().redo();
+				graphStore.getState().redo();
 				notify({ kind: "info", message: `AI agent redid: ${label}` });
 				return ok(`Redid "${label}".`);
 			},

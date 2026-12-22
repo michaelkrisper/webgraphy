@@ -35,7 +35,7 @@ export function tryRegressionFormula(
 	if ("error" in spec) throw new FormulaError(spec.error, 0);
 
 	const colName = spec.column;
-	// Callers (useGraphStore.addCalculatedColumn) pass columnData as [x, y]
+	// Callers (graphStore.addCalculatedColumn) pass columnData as [x, y]
 	// in fixed order. We only need to validate the column name exists in
 	// the dataset; the positional contract supplies the data.
 	const colExists = columns.some(

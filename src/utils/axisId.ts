@@ -9,7 +9,7 @@ export const DEFAULT_X_AXIS_ID = "axis-1";
  * semantics (the matching axis, or undefined).
  */
 export function getAxisById<T extends { id: string }>(
-	axes: T[],
+	axes: readonly T[],
 	id: string,
 ): T | undefined {
 	const direct = axes[Number(id.slice(5)) - 1];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { useGraphStore } from "../../store/useGraphStore";
+import type { graphStore } from "../../store/graphStore";
 import {
 	applyKeyboardPan,
 	applyKeyboardZoom,
@@ -11,7 +11,7 @@ import {
 describe("applyKeyboardPan", () => {
 	it("should return false when no matching keys are pressed", () => {
 		const state = { xAxes: [], yAxes: [] } as unknown as ReturnType<
-			typeof useGraphStore.getState
+			typeof graphStore.getState
 		>;
 		const keys = new Set(["a", "b"]);
 		const targetXAxes = {};
@@ -26,7 +26,7 @@ describe("applyKeyboardPan", () => {
 		const state = {
 			xAxes: [{ id: "x1", min: 0, max: 100 }],
 			yAxes: [],
-		} as unknown as ReturnType<typeof useGraphStore.getState>;
+		} as unknown as ReturnType<typeof graphStore.getState>;
 		const keys = new Set(["ArrowLeft"]);
 		const targetXAxes: Record<string, { min: number; max: number }> = {};
 		const targetYs: Record<string, { min: number; max: number }> = {};
@@ -42,7 +42,7 @@ describe("applyKeyboardPan", () => {
 		const state = {
 			xAxes: [{ id: "x1", min: 0, max: 100 }],
 			yAxes: [],
-		} as unknown as ReturnType<typeof useGraphStore.getState>;
+		} as unknown as ReturnType<typeof graphStore.getState>;
 		const keys = new Set(["ArrowRight"]);
 		const targetXAxes: Record<string, { min: number; max: number }> = {};
 		const targetYs: Record<string, { min: number; max: number }> = {};
@@ -58,7 +58,7 @@ describe("applyKeyboardPan", () => {
 		const state = {
 			xAxes: [],
 			yAxes: [{ id: "y1", min: 0, max: 100 }],
-		} as unknown as ReturnType<typeof useGraphStore.getState>;
+		} as unknown as ReturnType<typeof graphStore.getState>;
 		const keys = new Set(["ArrowUp"]);
 		const targetXAxes: Record<string, { min: number; max: number }> = {};
 		const targetYs: Record<string, { min: number; max: number }> = {};
@@ -74,7 +74,7 @@ describe("applyKeyboardPan", () => {
 		const state = {
 			xAxes: [],
 			yAxes: [{ id: "y1", min: 0, max: 100 }],
-		} as unknown as ReturnType<typeof useGraphStore.getState>;
+		} as unknown as ReturnType<typeof graphStore.getState>;
 		const keys = new Set(["ArrowDown"]);
 		const targetXAxes: Record<string, { min: number; max: number }> = {};
 		const targetYs: Record<string, { min: number; max: number }> = {};
@@ -90,7 +90,7 @@ describe("applyKeyboardPan", () => {
 		const state = {
 			xAxes: [{ id: "x1", min: 0, max: 100 }],
 			yAxes: [{ id: "y1", min: 0, max: 100 }],
-		} as unknown as ReturnType<typeof useGraphStore.getState>;
+		} as unknown as ReturnType<typeof graphStore.getState>;
 		const keys = new Set(["ArrowRight", "ArrowUp"]);
 		const targetXAxes: Record<string, { min: number; max: number }> = {
 			x1: { min: 10, max: 110 },
@@ -112,7 +112,7 @@ describe("applyKeyboardPan", () => {
 		const state = {
 			xAxes: [{ id: "x1", min: 0, max: 100 }],
 			yAxes: [{ id: "y1", min: 0, max: 100 }],
-		} as unknown as ReturnType<typeof useGraphStore.getState>;
+		} as unknown as ReturnType<typeof graphStore.getState>;
 		const keys = new Set(["ArrowLeft", "ArrowUp"]);
 		const targetXAxes: Record<string, { min: number; max: number }> = {};
 		const targetYs: Record<string, { min: number; max: number }> = {};
@@ -130,7 +130,7 @@ describe("applyKeyboardPan", () => {
 		const state = {
 			xAxes: [{ id: "x1", min: 0, max: 100 }],
 			yAxes: [],
-		} as unknown as ReturnType<typeof useGraphStore.getState>;
+		} as unknown as ReturnType<typeof graphStore.getState>;
 		const keys = new Set(["ArrowLeft", "ArrowRight"]);
 		const targetXAxes: Record<string, { min: number; max: number }> = {};
 		const targetYs: Record<string, { min: number; max: number }> = {};
@@ -146,7 +146,7 @@ describe("applyKeyboardPan", () => {
 		const state = {
 			xAxes: [],
 			yAxes: [{ id: "y1", min: 0, max: 100 }],
-		} as unknown as ReturnType<typeof useGraphStore.getState>;
+		} as unknown as ReturnType<typeof graphStore.getState>;
 		const keys = new Set(["ArrowUp", "ArrowDown"]);
 		const targetXAxes: Record<string, { min: number; max: number }> = {};
 		const targetYs: Record<string, { min: number; max: number }> = {};
@@ -162,7 +162,7 @@ describe("applyKeyboardPan", () => {
 describe("applyKeyboardZoom", () => {
 	it("should return false when no matching keys are pressed", () => {
 		const state = { xAxes: [], yAxes: [] } as unknown as ReturnType<
-			typeof useGraphStore.getState
+			typeof graphStore.getState
 		>;
 		const keys = new Set(["a", "b"]);
 		const targetXAxes = {};
@@ -177,7 +177,7 @@ describe("applyKeyboardZoom", () => {
 		const state = {
 			xAxes: [{ id: "x1", min: 0, max: 100 }],
 			yAxes: [{ id: "y1", min: 0, max: 100 }],
-		} as unknown as ReturnType<typeof useGraphStore.getState>;
+		} as unknown as ReturnType<typeof graphStore.getState>;
 		const keys = new Set(["+"]);
 		const targetXAxes: Record<string, { min: number; max: number }> = {};
 		const targetYs: Record<string, { min: number; max: number }> = {};
@@ -195,7 +195,7 @@ describe("applyKeyboardZoom", () => {
 		const state = {
 			xAxes: [{ id: "x1", min: 0, max: 100 }],
 			yAxes: [{ id: "y1", min: 0, max: 100 }],
-		} as unknown as ReturnType<typeof useGraphStore.getState>;
+		} as unknown as ReturnType<typeof graphStore.getState>;
 		const keys = new Set(["-"]);
 		const targetXAxes: Record<string, { min: number; max: number }> = {};
 		const targetYs: Record<string, { min: number; max: number }> = {};
@@ -213,7 +213,7 @@ describe("applyKeyboardZoom", () => {
 		const state = {
 			xAxes: [{ id: "x1", min: 0, max: 100 }],
 			yAxes: [{ id: "y1", min: 0, max: 100 }],
-		} as unknown as ReturnType<typeof useGraphStore.getState>;
+		} as unknown as ReturnType<typeof graphStore.getState>;
 		const keys = new Set(["+", "Control"]);
 		const targetXAxes: Record<string, { min: number; max: number }> = {};
 		const targetYs: Record<string, { min: number; max: number }> = {};
@@ -230,7 +230,7 @@ describe("applyKeyboardZoom", () => {
 		const state = {
 			xAxes: [{ id: "x1", min: 0, max: 100 }],
 			yAxes: [{ id: "y1", min: 0, max: 100 }],
-		} as unknown as ReturnType<typeof useGraphStore.getState>;
+		} as unknown as ReturnType<typeof graphStore.getState>;
 		const keys = new Set(["="]);
 		const targetXAxes: Record<string, { min: number; max: number }> = {};
 		const targetYs: Record<string, { min: number; max: number }> = {};
@@ -248,7 +248,7 @@ describe("applyKeyboardZoom", () => {
 		const state = {
 			xAxes: [{ id: "x1", min: 0, max: 100 }],
 			yAxes: [{ id: "y1", min: 0, max: 100 }],
-		} as unknown as ReturnType<typeof useGraphStore.getState>;
+		} as unknown as ReturnType<typeof graphStore.getState>;
 		const keys = new Set(["_"]);
 		const targetXAxes: Record<string, { min: number; max: number }> = {};
 		const targetYs: Record<string, { min: number; max: number }> = {};
@@ -288,7 +288,7 @@ describe("applyKeyboardZoom", () => {
 		const state = {
 			xAxes: [{ id: "x1", min: 0, max: 100 }],
 			yAxes: [],
-		} as unknown as ReturnType<typeof useGraphStore.getState>;
+		} as unknown as ReturnType<typeof graphStore.getState>;
 		const zoomIn: Record<string, { min: number; max: number }> = {};
 		applyKeyboardZoom(state, new Set(["="]), zoomIn, {});
 		expect(zoomIn.x1).toEqual({ min: 7.5, max: 92.5 });
@@ -360,7 +360,7 @@ describe("releaseNavigationKeys", () => {
 		const state = {
 			xAxes: [{ id: "x1", min: 0, max: 100 }],
 			yAxes: [],
-		} as unknown as ReturnType<typeof useGraphStore.getState>;
+		} as unknown as ReturnType<typeof graphStore.getState>;
 		const keys = new Set(["ArrowRight"]);
 		const targets: Record<string, { min: number; max: number }> = {};
 		// Two rAF frames with the key still physically held.

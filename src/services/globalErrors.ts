@@ -1,8 +1,8 @@
-import { type NotifyOptions, notify } from "../store/useNotificationStore";
+import { type NotifyOptions, notify } from "../store/notificationStore";
 
 /**
  * Last-resort reporting: a rejection nobody awaited, or an exception thrown
- * outside React's error boundaries (event handlers, timers), otherwise fails
+ * in an event handler or timer, otherwise fails
  * with nothing on screen. The browser still logs both; this only adds a toast.
  */
 

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { sheetRows, xlsx } from "../src/utils/spreadsheet/__tests__/fixtures";
 import {
-	chooseDataFile,
+	chooseFile,
 	confirmImport,
 	emptyApp,
 	importFixture,
@@ -44,7 +44,7 @@ test("a malformed file raises an error toast and imports nothing", async ({
 	page,
 }) => {
 	const { errors } = await emptyApp(page);
-	await chooseDataFile(page, {
+	await chooseFile(page, {
 		name: "broken.json",
 		mimeType: "application/json",
 		buffer: Buffer.from('{"rows": [1, 2,', "utf8"),
@@ -75,7 +75,7 @@ test("imports the chosen sheet of an XLSX workbook", async ({ page }) => {
 		},
 	});
 
-	await chooseDataFile(page, {
+	await chooseFile(page, {
 		name: "book.xlsx",
 		mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 		buffer: Buffer.from(bytes),
@@ -125,6 +125,27 @@ test("pasting spreadsheet cells opens the import dialog for them", async ({
 	await expect(plotCanvas(page)).toHaveAttribute(
 		"aria-label",
 		/1 data series: Pasted\./,
+	);
+	expect(errors, `page errors: ${errors.join(" | ")}`).toEqual([]);
+});
+
+test("several files are imported one after another", async ({ page }) => {
+	const { errors } = await emptyApp(page);
+	const file = (name: string, column: string) => ({
+		name,
+		mimeType: "text/csv",
+		buffer: Buffer.from(`Time,${column}\n1,2\n2,4\n3,3`, "utf8"),
+	});
+	await chooseFile(page, file("one.csv", "Alpha"), file("two.csv", "Beta"));
+
+	// The toast about the first file must not cover the button of the second.
+	for (const name of ["one.csv", "two.csv"]) {
+		await expect(page.getByRole("dialog", { name })).toBeVisible();
+		await confirmImport(page);
+	}
+	await expect(plotCanvas(page)).toHaveAttribute(
+		"aria-label",
+		/2 data series: Alpha, Beta\./,
 	);
 	expect(errors, `page errors: ${errors.join(" | ")}`).toEqual([]);
 });

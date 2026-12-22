@@ -1,11 +1,12 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	clearHistory,
-	useGraphHistory,
-	useGraphStore,
-} from "../../store/useGraphStore";
-import { useNotificationStore } from "../../store/useNotificationStore";
-import { useSessionPrompt } from "../../store/useSessionPrompt";
+	graphHistoryStore,
+	graphStore,
+} from "../../store/graphStore";
+import { notificationStore } from "../../store/notificationStore";
+import { askConfirm } from "../../ui/dialog.js";
 import {
 	type Dataset,
 	persistence,
@@ -26,6 +27,7 @@ import {
 } from "../session";
 import { WORKSPACE_PICKER_ID } from "../../utils/fileAccess";
 
+vi.mock("../../ui/dialog.js", () => ({ askConfirm: vi.fn() }));
 vi.mock("../persistence", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../persistence")>()),
 	persistence: {
@@ -388,24 +390,23 @@ describe("openSession", () => {
 	});
 	const sessionFile = async (content = sampleContent()) =>
 		new File([bufferOf(await encodeSession(content))], "saved.webgraphy");
-	const toasts = () => useNotificationStore.getState().notifications;
+	const toasts = () => notificationStore.getState().notifications;
 
 	beforeEach(() => {
-		useGraphStore.setState(emptyState());
+		graphStore.setState(emptyState());
 		clearHistory();
-		useNotificationStore.setState({ notifications: [] });
-		useSessionPrompt.setState({ prompt: null });
+		notificationStore.setState({ notifications: [] });
 		vi.clearAllMocks();
 	});
 
 	it("loads into an empty workspace without asking", async () => {
 		expect(await openSession(await sessionFile())).toBe(true);
-		const s = useGraphStore.getState();
+		const s = graphStore.getState();
 		expect(s.datasets.map((d) => d.id)).toEqual(["ds-1", "ds-1-sparse-avg-uuid"]);
 		expect(s.series.map((x) => x.id)).toEqual(["s-1", "s-2"]);
 		expect(s.xAxes[0]).toMatchObject({ min: 12.5, max: 99.25, name: "When" });
 		expect(s.legendVisible).toBe(false);
-		expect(useGraphHistory.getState().past.at(-1)?.label).toBe(
+		expect(graphHistoryStore.getState().past.at(-1)?.label).toBe(
 			"open session 'saved.webgraphy'",
 		);
 		expect(toasts().at(-1)).toMatchObject({ kind: "success" });
@@ -413,57 +414,48 @@ describe("openSession", () => {
 
 	it("asks before replacing, and keeps the workspace on cancel", async () => {
 		const existing = sampleContent().datasets[1];
-		useGraphStore.setState({ datasets: [{ ...existing, id: "keep" }] });
-		const opening = openSession(await sessionFile());
-		await vi.waitFor(() =>
-			expect(useSessionPrompt.getState().prompt).not.toBeNull(),
-		);
-		expect(useSessionPrompt.getState().prompt?.summary).toBe(
+		graphStore.setState({ datasets: [{ ...existing, id: "keep" }] });
+		vi.mocked(askConfirm).mockResolvedValue(false);
+		expect(await openSession(await sessionFile())).toBe(false);
+		expect(vi.mocked(askConfirm).mock.calls[0][0].message).toContain(
 			"2 datasets, 2 series",
 		);
-		useSessionPrompt.getState().prompt?.resolve(false);
-		expect(await opening).toBe(false);
-		expect(useGraphStore.getState().datasets.map((d) => d.id)).toEqual(["keep"]);
-		expect(useSessionPrompt.getState().prompt).toBeNull();
+		expect(graphStore.getState().datasets.map((d) => d.id)).toEqual(["keep"]);
 	});
 
 	it("replaces as one undoable step", async () => {
 		const existing = { ...sampleContent().datasets[1], id: "keep" };
-		useGraphStore.setState({ datasets: [existing] });
-		const opening = openSession(await sessionFile());
-		await vi.waitFor(() =>
-			expect(useSessionPrompt.getState().prompt).not.toBeNull(),
-		);
-		useSessionPrompt.getState().prompt?.resolve(true);
-		expect(await opening).toBe(true);
-		expect(useGraphStore.getState().datasets).toHaveLength(2);
+		graphStore.setState({ datasets: [existing] });
+		vi.mocked(askConfirm).mockResolvedValue(true);
+		expect(await openSession(await sessionFile())).toBe(true);
+		expect(graphStore.getState().datasets).toHaveLength(2);
 		expect(persistence.deleteDataset).toHaveBeenCalledWith("keep");
 		expect(persistence.saveDataset).toHaveBeenCalledTimes(2);
 
-		useGraphStore.getState().undo();
-		const s = useGraphStore.getState();
+		graphStore.getState().undo();
+		const s = graphStore.getState();
 		expect(s.datasets).toEqual([existing]);
 		expect(s.series).toEqual([]);
 		expect(s.legendVisible).toBe(true);
 	});
 
 	it("reports a corrupt file and leaves the workspace alone", async () => {
-		const before = useGraphStore.getState().datasets;
+		const before = graphStore.getState().datasets;
 		const bad = new File(["nope"], "broken.webgraphy");
 		expect(await openSession(bad)).toBe(false);
-		expect(useGraphStore.getState().datasets).toBe(before);
+		expect(graphStore.getState().datasets).toBe(before);
 		expect(toasts().at(-1)).toMatchObject({
 			kind: "error",
 			message: expect.stringContaining(
 				'Could not open session "broken.webgraphy"',
 			),
 		});
-		expect(useSessionPrompt.getState().prompt).toBeNull();
+		expect(askConfirm).not.toHaveBeenCalled();
 	});
 });
 
 describe("saveSession", () => {
-	const toasts = () => useNotificationStore.getState().notifications;
+	const toasts = () => notificationStore.getState().notifications;
 	let written: Blob[];
 	let downloads: string[];
 
@@ -480,8 +472,8 @@ describe("saveSession", () => {
 		}));
 
 	beforeEach(() => {
-		useGraphStore.setState({ ...sampleContent(), isLoaded: true });
-		useNotificationStore.setState({ notifications: [] });
+		graphStore.setState({ ...sampleContent(), isLoaded: true });
+		notificationStore.setState({ notifications: [] });
 		written = [];
 		downloads = [];
 		URL.createObjectURL = vi.fn(() => "blob:session");
@@ -558,7 +550,7 @@ describe("saveSession", () => {
 	it("has nothing to save in an empty workspace, and does not ask", async () => {
 		const show = picker("never.webgraphy");
 		vi.stubGlobal("showSaveFilePicker", show);
-		useGraphStore.setState({ datasets: [], series: [] });
+		graphStore.setState({ datasets: [], series: [] });
 		await saveSession();
 		expect(show).not.toHaveBeenCalled();
 		expect(toasts().at(-1)).toMatchObject({ kind: "info" });

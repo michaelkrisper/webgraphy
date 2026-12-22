@@ -17,10 +17,10 @@ import {
 	type GraphSnapshot,
 	latestHistoryId,
 	undoIfLatest,
-	useGraphStore,
-} from "../store/useGraphStore";
-import { notify } from "../store/useNotificationStore";
-import { confirmReplaceWorkspace } from "../store/useSessionPrompt";
+	graphStore,
+} from "../store/graphStore";
+import { notify } from "../store/notificationStore";
+import { askConfirm } from "../ui/dialog.js";
 import {
 	chooseSaveTarget,
 	type FileTypeFilter,
@@ -28,6 +28,7 @@ import {
 } from "../utils/fileAccess";
 import { SESSION_EXTENSION } from "../utils/importFile";
 import { logger } from "../utils/logger";
+import { SHORTCUTS, shortcutHint } from "../utils/shortcuts";
 import * as z from "../utils/schema";
 import type { DataColumn, Dataset } from "./persistence";
 import { ConfigSchema, parseViewport } from "./persistenceSchemas";
@@ -294,7 +295,7 @@ export function sessionFileName(now = new Date()): string {
  * the user picks, or as a download. Cancelling the picker is silent.
  */
 export async function saveSession(): Promise<void> {
-	const s = useGraphStore.getState();
+	const s = graphStore.getState();
 	if (s.datasets.length === 0) {
 		notify({
 			kind: "info",
@@ -344,17 +345,21 @@ export async function openSession(file: File): Promise<boolean> {
 		});
 		return false;
 	}
-	const current = useGraphStore.getState();
+	const current = graphStore.getState();
 	if (
 		(current.datasets.length > 0 || current.series.length > 0) &&
-		!(await confirmReplaceWorkspace(file.name, summarize(content)))
+		!(await askConfirm({
+			title: "Open session?",
+			message: `Opening "${file.name}" (${summarize(content)}) replaces all current datasets, series and axes. You can undo this with ${shortcutHint(SHORTCUTS.undo)}.`,
+			confirmLabel: "Replace workspace",
+			confirmDescription:
+				"Replaces all datasets, series and axes with the session's",
+		}))
 	) {
 		return false;
 	}
 	const before = latestHistoryId();
-	useGraphStore
-		.getState()
-		.replaceWorkspace(content, `open session '${file.name}'`);
+	graphStore.getState().replaceWorkspace(content, `open session '${file.name}'`);
 	const id = latestHistoryId();
 	notify({
 		kind: "success",

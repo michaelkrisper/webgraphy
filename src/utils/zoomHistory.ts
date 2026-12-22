@@ -1,5 +1,5 @@
 // Back/forward stack of settled viewports (every x and y axis range). Undo
-// deliberately ignores the viewport (see mergeViewport in useGraphStore), so
+// deliberately ignores the viewport (see mergeViewport in graphStore), so
 // this is the only way back to an earlier zoom.
 
 import type { AxisScale } from "./axisScale";
@@ -92,29 +92,6 @@ export function createZoomHistory(
 
 export type ZoomHistory = ReturnType<typeof createZoomHistory>;
 
-/** Where the axes are heading: the live targets, falling back to the stored range. */
-export function snapshotFromTargets(
-	xAxes: readonly AxisRangeEntry[],
-	yAxes: readonly AxisRangeEntry[],
-	targetX: RangeTargets,
-	targetY: RangeTargets,
-): ViewportSnapshot {
-	const merge = (axes: readonly AxisRangeEntry[], targets: RangeTargets) =>
-		axes.map((a) => {
-			const t = targets[a.id];
-			return t ? { id: a.id, min: t.min, max: t.max, scale: a.scale } : a;
-		});
-	return { xAxes: merge(xAxes, targetX), yAxes: merge(yAxes, targetY) };
-}
-
-/** Overwrites `ranges` with every axis' current range. */
-export function seedRanges(
-	ranges: RangeTargets,
-	axes: readonly AxisRangeEntry[],
-): void {
-	for (const a of axes) ranges[a.id] = { min: a.min, max: a.max };
-}
-
 const usable = (from: AxisRangeEntry, to: AxisRangeEntry) =>
 	Number.isFinite(from.min) &&
 	Number.isFinite(from.max) &&
@@ -156,22 +133,4 @@ export function restoreTargets(
 	const x = apply(snapshot.xAxes, current.xAxes, targetX);
 	const y = apply(snapshot.yAxes, current.yAxes, targetY);
 	return { x, y, changed };
-}
-
-const close = (a: number, b: number) =>
-	Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b), 1e-300);
-
-/** Whether `state` sits on every range in `dest` (a {@link restoreTargets} result). */
-export function reachedRanges(
-	state: ViewportSnapshot,
-	dest: { x: RangeTargets; y: RangeTargets },
-): boolean {
-	const check = (axes: readonly AxisRangeEntry[], ranges: RangeTargets) => {
-		for (const a of axes) {
-			const r = ranges[a.id];
-			if (r && !(close(a.min, r.min) && close(a.max, r.max))) return false;
-		}
-		return true;
-	};
-	return check(state.xAxes, dest.x) && check(state.yAxes, dest.y);
 }

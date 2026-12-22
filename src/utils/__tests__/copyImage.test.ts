@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useNotificationStore } from "../../store/useNotificationStore";
+import { notificationStore } from "../../store/notificationStore";
 import { canCopyImages, copyImageToClipboard } from "../copyImage";
 
 class MockClipboardItem {
@@ -7,7 +7,7 @@ class MockClipboardItem {
 	constructor(readonly items: Record<string, Promise<Blob>>) {}
 }
 
-const toasts = () => useNotificationStore.getState().notifications;
+const toasts = () => notificationStore.getState().notifications;
 
 let write: ReturnType<typeof vi.fn>;
 
@@ -19,7 +19,7 @@ function stubClipboard(clipboard: unknown) {
 }
 
 beforeEach(() => {
-	useNotificationStore.setState({ notifications: [] });
+	notificationStore.setState({ notifications: [] });
 	MockClipboardItem.supports = undefined;
 	vi.stubGlobal("ClipboardItem", MockClipboardItem);
 	// Reads the item like a browser does, after write() was called.

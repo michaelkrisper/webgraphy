@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { useDownloads } from "./helpers";
+import { withoutPickers } from "./helpers";
 
 /**
  * Boot and interaction smoke tests.
@@ -11,7 +11,7 @@ import { useDownloads } from "./helpers";
  */
 
 /** The app persists to IndexedDB; every test starts from demo data. */
-async function freshApp(page: Page, opts: { isolated?: boolean } = {}) {
+async function freshApp(page: Page) {
 	const errors: string[] = [];
 	page.on("console", (msg) => {
 		if (msg.type() === "error") errors.push(msg.text());
@@ -22,16 +22,6 @@ async function freshApp(page: Page, opts: { isolated?: boolean } = {}) {
 		indexedDB.deleteDatabase("webgraphy-db");
 		localStorage.clear();
 	});
-	// The preview server sends COOP/COEP, so the suite would only ever see the
-	// SharedArrayBuffer transport. The production server does not send those headers, so
-	// hiding the flag is the only way to exercise what actually ships.
-	if (opts.isolated === false) {
-		await page.addInitScript(() => {
-			Object.defineProperty(window, "crossOriginIsolated", {
-				get: () => false,
-			});
-		});
-	}
 	await page.goto("/");
 
 	// The canvas carries a generated accessible name, so waiting for it to
@@ -90,12 +80,16 @@ test("scroll-wheel zoom changes the axis range", async ({ page }) => {
 	const before = await axisLabel(page);
 	const box = await page.locator(".plot-area").boundingBox();
 	expect(box).not.toBeNull();
+	const tooltip = page.locator(".chart-tooltip");
 
 	await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+	await expect(tooltip).toBeVisible();
 	await page.mouse.wheel(0, -600);
 
 	// The viewport loop writes back to the store once the interaction settles.
 	await expect.poll(() => axisLabel(page), { timeout: 5_000 }).not.toBe(before);
+	// Out of the way while the view moves, back once it rests.
+	await expect(tooltip).toBeVisible();
 	expect(errors, `console errors: ${errors.join(" | ")}`).toEqual([]);
 });
 
@@ -160,7 +154,7 @@ test("a ctrl-click without a drag leaves the viewport alone", async ({
 });
 
 test("exports a well-formed SVG", async ({ page }) => {
-	await useDownloads(page);
+	await withoutPickers(page);
 	await freshApp(page);
 
 	const downloadPromise = page.waitForEvent("download");
@@ -177,27 +171,4 @@ test("exports a well-formed SVG", async ({ page }) => {
 	expect(svg.length).toBeGreaterThan(500);
 	expect(svg).toContain("<svg");
 	expect(svg.trimEnd()).toMatch(/<\/svg>$/);
-});
-
-test("pans on the postMessage transport, without cross-origin isolation", async ({
-	page,
-}) => {
-	const { errors, plot } = await freshApp(page, { isolated: false });
-
-	expect(await page.evaluate(() => crossOriginIsolated)).toBe(false);
-	await expect(plot).toHaveAttribute("aria-label", /data series/);
-
-	// Same interaction as the pan test above, but with the worker deriving the
-	// scene from frame messages instead of the shared viewport.
-	const before = await axisLabel(page);
-	const box = await page.locator(".plot-area").boundingBox();
-	const cx = box!.x + box!.width / 2;
-	const cy = box!.y + box!.height / 2;
-	await page.mouse.move(cx, cy);
-	await page.mouse.down();
-	await page.mouse.move(cx - 200, cy, { steps: 10 });
-	await page.mouse.up();
-
-	await expect.poll(() => axisLabel(page), { timeout: 5_000 }).not.toBe(before);
-	expect(errors, `console errors: ${errors.join(" | ")}`).toEqual([]);
 });

@@ -1,0 +1,185 @@
+/* The one dialog frame, on the browser's modal <dialog>. */
+.dialog {
+	width: 90%;
+	max-width: 600px;
+	max-height: 90vh;
+	padding: 0;
+	border: none;
+	flex-direction: column;
+	overflow: hidden;
+	background: var(--bg);
+	color: var(--text-color);
+	box-shadow:
+		0 12px 48px rgba(0, 0, 0, 0.5),
+		0 4px 20px var(--shadow);
+
+	/* Not without [open]: a closed dialog has to stay display: none. */
+	&[open] {
+		display: flex;
+	}
+	&:focus-visible {
+		outline: none;
+	}
+	&::backdrop {
+		background: rgba(0, 0, 0, 0.5);
+		backdrop-filter: blur(6px);
+	}
+}
+.dialog--question {
+	max-width: 420px;
+
+	p {
+		margin: 0;
+	}
+}
+.dialog--wide {
+	max-width: 900px;
+}
+.dialog-header {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	/* Right padding keeps the title clear of the corner close button. */
+	padding: 16px 56px 12px 24px;
+	flex-shrink: 0;
+
+	h2 {
+		margin: 0;
+		min-width: 0;
+		font-size: 1.2rem;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+}
+.dialog-close {
+	position: absolute;
+	top: 14px;
+	right: 14px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: var(--ui-size);
+	height: var(--ui-size);
+	color: var(--text-muted-color);
+	transition:
+		background-color 0.15s,
+		color 0.15s;
+
+	&:hover:not(:disabled) {
+		background-color: var(--bg3);
+		color: var(--text-color);
+	}
+	&:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
+}
+.dialog-body {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	display: flex;
+	flex-direction: column;
+	padding: 0 24px 24px;
+
+	&:has(+ .dialog-footer) {
+		padding-bottom: 0;
+	}
+}
+.dialog-footer {
+	display: flex;
+	justify-content: flex-end;
+	align-items: center;
+	gap: 12px;
+	padding: 16px 24px 20px;
+	flex-shrink: 0;
+}
+.dialog-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 8px 16px;
+	border: 1px solid var(--border-color);
+	background: var(--bg);
+	color: var(--text-color);
+
+	&:disabled {
+		cursor: not-allowed;
+		opacity: 0.6;
+	}
+}
+.dialog-btn--primary {
+	border-color: var(--accent);
+	background: var(--accent);
+	/* Not #fff: the accent is light on the dark themes, and accent vs. bg is
+	   the pair contrast.test.ts guarantees. */
+	color: var(--bg);
+	font-weight: bold;
+}
+
+.calc-input {
+	width: 100%;
+	padding: 8px;
+	border: 1px solid var(--border-color);
+	font-size: 14px;
+	background: var(--bg);
+	color: var(--text-color);
+}
+.calc-spinner {
+	width: 16px;
+	height: 16px;
+	border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+	border-top-color: currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.calc-spinner {
+		animation: calc-spin 1s linear infinite;
+	}
+}
+@keyframes calc-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+/* ── Help ──────────────────────────────────────── */
+.help-section {
+	display: grid;
+	grid-template-columns: 110px 1fr;
+	gap: 0 16px;
+	margin-bottom: 10px;
+}
+.help-section + .help-section {
+	padding-top: 8px;
+	border-top: 1px solid var(--border-color);
+}
+.help-section-title {
+	font-size: 0.9em;
+	font-weight: 600;
+	padding-top: 2px;
+}
+.help-section-list {
+	margin: 0;
+	padding-left: 14px;
+	line-height: 1.4;
+	font-size: 0.85em;
+}
+
+/* ── Licence ───────────────────────────────────── */
+.license-text {
+	font-size: 0.9rem;
+	line-height: 1.6;
+	white-space: pre-wrap;
+	font-family: monospace;
+	background: var(--bg2);
+	padding: 15px;
+
+	border: 1px solid var(--border-color);
+}
+.license-note {
+	font-size: 0.85em;
+	color: var(--text-muted-color);
+	margin-top: 20px;
+	line-height: 1.5;
+}
