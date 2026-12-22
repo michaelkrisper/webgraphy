@@ -55,6 +55,46 @@ function getSheet(bookId: number, sheetName: string): WorkSheet {
 	return sheet;
 }
 
+const DAY_MS = 86_400_000;
+/** 1970-01-01 as a spreadsheet serial day. */
+const UNIX_EPOCH_SERIAL = 25569;
+
+/** The format shows a day or year, not just a time or duration. */
+const showsDate = (format: string) =>
+	/[dy]/i.test(format.replace(/"[^"]*"|\\.|\[[^\]]*\]/g, ""));
+
+/**
+ * Turns date cells into ISO text. The CSV carries every number at full
+ * precision instead of as formatted ("1,234.57"), which would leave dates as
+ * bare serial days, and their display formats are ambiguous (3/5/24).
+ */
+function writeDatesAsText(XLSX: XLSXModule, book: WorkBook): void {
+	const offset = book.Workbook?.WBProps?.date1904 ? 1462 : 0;
+	for (const sheet of Object.values(book.Sheets)) {
+		for (const row of sheet["!data"] ?? []) {
+			for (const cell of row ?? []) {
+				if (cell?.t !== "n" || typeof cell.z !== "string") continue;
+				if (typeof cell.v !== "number" || !XLSX.SSF.is_date(cell.z)) continue;
+				if (showsDate(cell.z)) {
+					const serial = cell.v + offset - UNIX_EPOCH_SERIAL;
+					const date = new Date(Math.round(serial * DAY_MS));
+					if (Number.isNaN(date.getTime())) continue;
+					cell.v = date
+						.toISOString()
+						.replace("T", " ")
+						.replace(/(?: 00:00:00)?\.000Z$|Z$/, "");
+				} else {
+					cell.v = XLSX.SSF.format(cell.z, cell.v) as string;
+				}
+				cell.t = "s";
+			}
+		}
+	}
+}
+
+const toCsv = (XLSX: XLSXModule, sheet: WorkSheet) =>
+	XLSX.utils.sheet_to_csv(sheet, { rawNumbers: true });
+
 function sheetPreview(
 	XLSX: XLSXModule,
 	sheet: WorkSheet,
@@ -63,7 +103,7 @@ function sheetPreview(
 	if (!ref) return { preview: "", previewTruncated: false };
 	const range = XLSX.utils.decode_range(ref);
 	if (range.e.r - range.s.r < PREVIEW_ROWS) {
-		return { preview: XLSX.utils.sheet_to_csv(sheet), previewTruncated: false };
+		return { preview: toCsv(XLSX, sheet), previewTruncated: false };
 	}
 	// sheet_to_csv has no row limit, so narrow the sheet's range temporarily.
 	sheet["!ref"] = XLSX.utils.encode_range({
@@ -71,7 +111,7 @@ function sheetPreview(
 		e: { r: range.s.r + PREVIEW_ROWS - 1, c: range.e.c },
 	});
 	try {
-		return { preview: XLSX.utils.sheet_to_csv(sheet), previewTruncated: true };
+		return { preview: toCsv(XLSX, sheet), previewTruncated: true };
 	} finally {
 		sheet["!ref"] = ref;
 	}
@@ -96,7 +136,10 @@ async function handle(
 				cellStyles: false,
 				cellHTML: false,
 				cellFormula: false,
+				cellNF: true,
+				cellText: false,
 			});
+			writeDatesAsText(XLSX, book);
 			const sheets = book.SheetNames;
 			if (sheets.length === 0) throw new Error("The workbook has no sheets.");
 			const bookId = nextBookId++;
@@ -119,7 +162,7 @@ async function handle(
 			const XLSX = await loadXLSX();
 			// A Blob crosses to the main thread (and on to the parser worker) by
 			// reference instead of as a copied string.
-			const csv = new Blob([XLSX.utils.sheet_to_csv(sheet)], {
+			const csv = new Blob([toCsv(XLSX, sheet)], {
 				type: "text/csv",
 			});
 			return { csv };

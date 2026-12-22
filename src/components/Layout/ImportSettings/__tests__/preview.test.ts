@@ -17,6 +17,27 @@ describe("preview", () => {
 			]);
 			expect(data.totalRows).toBe(2);
 		});
+		it("numbers blank column names and repeated ones", () => {
+			const data = generatePreviewData("\tv\tv\n0\t1\t2", "csv", "\t", 1, "#");
+			expect(data.headers).toEqual(["Column 1", "v", "v (2)"]);
+		});
+		it("reads quoted line breaks and doubled quotes", () => {
+			const data = generatePreviewData(
+				't,"Temp\n(C)"\n1,"a ""b"""',
+				"csv",
+				",",
+				1,
+				"#",
+			);
+			expect(data.headers).toEqual(["t", "Temp (C)"]);
+			expect(data.rows).toEqual([["1", 'a "b"']]);
+		});
+		it("samples rows beyond the ones shown", () => {
+			const lines = ["n", ...Array.from({ length: 1000 }, (_, i) => String(i))];
+			const data = generatePreviewData(lines.join("\n"), "csv", ",", 1, "#", true);
+			expect(data.sample).toHaveLength(200);
+			expect(data.sample?.at(-1)).toEqual(["995"]);
+		});
 		it("shows head and tail rows of a complete preview", () => {
 			const lines = ["n", ...Array.from({ length: 80 }, (_, i) => String(i))];
 			const data = generatePreviewData(lines.join("\n"), "csv", ",", 1, "#");

@@ -64,6 +64,11 @@ describe("readTextHead", () => {
 		expect(res).toEqual({ text: "x", truncated: true });
 	});
 
+	it("reads Windows-1252", async () => {
+		const bytes = Uint8Array.from("t;\u00b0C\n1;2", (c) => c.charCodeAt(0));
+		expect((await readTextHead(new Blob([bytes]))).text).toBe("t;°C\n1;2");
+	});
+
 	it("keeps the slice when it holds no line break", async () => {
 		const res = await readTextHead(new Blob(["abcdefgh"]), 4);
 		expect(res).toEqual({ text: "abcd", truncated: true });
@@ -76,6 +81,7 @@ describe("isTabularText", () => {
 		["Time\tValue\r\n1\t2\r\n", true],
 		["\n\nA\tB\n1\t2", true],
 		["1\t2\n3\t4", true],
+		["\tA\n1\t2", true],
 		["A\tB", false],
 		["A\tB\n", false],
 		["hello world", false],

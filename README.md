@@ -23,6 +23,8 @@ The user interface is in English.
 - Paste cells copied from a spreadsheet with Ctrl+V.
 - Installed as a PWA, WebGraphy registers as a file handler, so supported files
   (and `.webgraphy` sessions) can be opened from the OS.
+- Delimiter, decimal point, header row (below title or comment lines), column
+  types, date format and text encoding are detected and can be corrected.
 - An import dialog previews the file before it is loaded. CSV is parsed as a
   stream in a worker and the preview reads only the first 256 KiB; JSON is
   parsed whole in the worker; spreadsheets go through a separate worker and are

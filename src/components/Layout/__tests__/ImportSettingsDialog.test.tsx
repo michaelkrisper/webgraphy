@@ -122,10 +122,10 @@ describe("ImportSettingsDialog", () => {
 
 		it("restores the row on blur after being cleared", () => {
 			const input = renderCsv();
-			expect(input).toHaveValue(1);
+			expect(input).toHaveValue(2);
 			fireEvent.change(input, { target: { value: "" } });
 			fireEvent.blur(input);
-			expect(input).toHaveValue(1);
+			expect(input).toHaveValue(2);
 		});
 
 		it("clamps a row below 1 in the field, also when the row stays 1", () => {
@@ -145,6 +145,56 @@ describe("ImportSettingsDialog", () => {
 			expect(input).toHaveValue(2);
 			fireEvent.blur(input);
 			expect(input).toHaveValue(2);
+		});
+	});
+
+	it("finds the header row below title lines", () => {
+		const onConfirm = vi.fn();
+		render(
+			<ImportSettingsDialog
+				fileName="logger.csv"
+				fileContent={
+					"Logger 7\nExported today\nZeit;Temp\n05.03.2024 12:30;1,5\n13.03.2024 12:30;2,5"
+				}
+				fileType="csv"
+				onConfirm={onConfirm}
+				onCancel={vi.fn()}
+				theme={theme}
+			/>,
+		);
+		expect(screen.getByRole("spinbutton", { name: /Header Row/i })).toHaveValue(
+			3,
+		);
+		expect(screen.getByText("Exported today")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "Import Data" }));
+		expect(onConfirm.mock.lastCall?.[0]).toMatchObject({
+			startRow: 3,
+			delimiter: ";",
+			decimalPoint: ",",
+			xAxisColumn: "Zeit",
+			columnConfigs: [
+				{ name: "Zeit", type: "date", dateFormat: "DD.MM.YYYY HH:mm" },
+				{ name: "Temp", type: "numeric" },
+			],
+		});
+	});
+
+	it("keeps spreadsheet rows that start with #", () => {
+		const onConfirm = vi.fn();
+		render(
+			<ImportSettingsDialog
+				fileName="book.xlsx"
+				fileContent={"#,Value\n1,2\n3,4"}
+				fileType="excel"
+				onConfirm={onConfirm}
+				onCancel={vi.fn()}
+				theme={theme}
+			/>,
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Import Data" }));
+		expect(onConfirm.mock.lastCall?.[0]).toMatchObject({
+			commentChar: "",
+			columnConfigs: [{ name: "#" }, { name: "Value" }],
 		});
 	});
 
@@ -206,19 +256,19 @@ describe("ImportSettingsDialog", () => {
 
 		// Confirmed before the preview caught up: start row and columns agree.
 		fireEvent.change(screen.getByLabelText(/Header Row/i), {
-			target: { value: "2" },
+			target: { value: "1" },
 		});
-		fireEvent.click(confirm);
-		expect(onConfirm.mock.lastCall?.[0]).toMatchObject({
-			startRow: 1,
-			columnConfigs: [{ name: "Comment Line" }],
-		});
-
-		await screen.findByText("Header2");
 		fireEvent.click(confirm);
 		expect(onConfirm.mock.lastCall?.[0]).toMatchObject({
 			startRow: 2,
 			columnConfigs: [{ name: "Header1" }, { name: "Header2" }],
+		});
+
+		await screen.findByRole("button", { name: "Comment Line" });
+		fireEvent.click(confirm);
+		expect(onConfirm.mock.lastCall?.[0]).toMatchObject({
+			startRow: 1,
+			columnConfigs: [{ name: "Comment Line" }],
 		});
 	});
 

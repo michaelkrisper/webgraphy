@@ -1,28 +1,110 @@
 import type { ParseSettings, ColumnConfigEntry } from "./parser-types";
+import { createLineDecoder } from "./textEncoding";
 import { parseValue } from "./value-parser";
 
+const QUOTE = 34;
+/** Longest quoted cell, in lines; past it the quote was a stray character. */
+const MAX_QUOTED_LINES = 100;
+
+/** Splits a record into its raw cells: still quoted and untrimmed. */
 export function splitCSVLine(line: string, delimiter: string): string[] {
-	if (delimiter.length === 1) {
-		const delimChar = delimiter.charCodeAt(0);
-		const vals: string[] = [];
-		let start = 0;
-		const lineLen = line.length;
-		let inQuote = false;
-
-		for (let i = 0; i < lineLen; i++) {
-			const c = line.charCodeAt(i);
-			if (c === 34) {
-				inQuote = !inQuote;
-			} else if (c === delimChar && !inQuote) {
-				vals.push(line.substring(start, i));
-				start = i + 1;
-			}
-		}
-		vals.push(line.substring(start));
-		return vals;
+	if (delimiter.length !== 1) return line.split(delimiter);
+	const delimChar = delimiter.charCodeAt(0);
+	const vals: string[] = [];
+	let start = 0;
+	for (;;) {
+		const end = findNextDelimiterIndex(line, start, line.length, delimChar);
+		vals.push(line.substring(start, end));
+		if (end >= line.length) return vals;
+		start = end + 1;
 	}
+}
 
-	return line.split(delimiter);
+/** The text of a raw cell: trimmed, unquoted, `""` read as `"`. */
+export const cellText = (raw: string) => extractCSVValue(raw, 0, raw.length);
+
+/**
+ * Column names of a header record. Columns are addressed by name, so blank
+ * ones get a number and repeated ones a suffix.
+ */
+export function headerNames(line: string, delimiter: string): string[] {
+	const seen = new Set<string>();
+	return splitCSVLine(line, delimiter).map((raw, i) => {
+		const base = cellText(raw).replace(/\s*\n\s*/g, " ") || `Column ${i + 1}`;
+		let name = base;
+		for (let n = 2; seen.has(name); n++) name = `${base} (${n})`;
+		seen.add(name);
+		return name;
+	});
+}
+
+/** Cheap pre-check: only an odd number of quotes can leave a cell open. */
+function hasOddQuotes(line: string): boolean {
+	let odd = false;
+	for (let i = line.indexOf('"'); i !== -1; i = line.indexOf('"', i + 1)) {
+		odd = !odd;
+	}
+	return odd;
+}
+
+/** Whether a quoted cell is still open at the end of `line`. */
+function endsInQuotes(line: string, delimChar: number, open: boolean): boolean {
+	let inQuote = open;
+	let cellStart = !open;
+	for (let i = 0; i < line.length; i++) {
+		const c = line.charCodeAt(i);
+		if (inQuote) {
+			if (c !== QUOTE) continue;
+			if (line.charCodeAt(i + 1) === QUOTE) i++;
+			else inQuote = false;
+		} else if (c === delimChar) {
+			cellStart = true;
+		} else if (c === QUOTE && cellStart) {
+			inQuote = true;
+			cellStart = false;
+		} else if (c > 32) {
+			cellStart = false;
+		}
+	}
+	return inQuote;
+}
+
+/**
+ * Joins lines that a quoted cell spans into one record. Unless `final`, an
+ * open record at the end is returned as `rest`, to be retried with more lines.
+ */
+export function joinQuotedLines(
+	lines: string[],
+	delimiter: string,
+	final: boolean,
+): { records: string[]; rest: string[] } {
+	if (delimiter.length !== 1 || !lines.some((l) => l.includes('"'))) {
+		return { records: lines, rest: [] };
+	}
+	const delimChar = delimiter.charCodeAt(0);
+	const records: string[] = [];
+	for (let i = 0; i < lines.length; i++) {
+		let end = i;
+		if (hasOddQuotes(lines[i]) && endsInQuotes(lines[i], delimChar, false)) {
+			const last = i + MAX_QUOTED_LINES;
+			end++;
+			while (
+				end < lines.length &&
+				end < last &&
+				endsInQuotes(lines[end], delimChar, true)
+			) {
+				end++;
+			}
+			if (end >= lines.length && !final) {
+				return { records, rest: lines.slice(i) };
+			}
+			// Never closed: a stray quote, not a cell that swallows the file.
+			if (end >= lines.length || end >= last) end = i;
+		}
+		records.push(end === i ? lines[i] : lines.slice(i, end + 1).join("\n"));
+		i = end;
+	}
+	return { records, rest: [] };
 }
 
 function processCSVHeader(
@@ -31,9 +113,7 @@ function processCSVHeader(
 	columnConfigs: ColumnConfigEntry[],
 	capacity: number,
 ) {
-	const headers = splitCSVLine(line, delimiter).map((h) =>
-		h.trim().replace(/^"|"$/g, ""),
-	);
+	const headers = headerNames(line, delimiter);
 
 	const configMap = new Map<number, ColumnConfigEntry>();
 	for (let i = 0; i < columnConfigs.length; i++) {
@@ -75,23 +155,26 @@ function processCSVHeader(
 	};
 }
 
+/** End of the cell starting at `start`; quotes only count at its beginning. */
 function findNextDelimiterIndex(
 	line: string,
 	start: number,
 	lineLen: number,
 	delimChar: number,
 ): number {
-	let inQuote = false;
 	let end = start;
-	while (end < lineLen) {
-		const c = line.charCodeAt(end);
-		if (c === 34) {
-			inQuote = !inQuote;
-		} else if (c === delimChar && !inQuote) {
-			break;
-		}
-		end++;
+	let c = line.charCodeAt(end);
+	while (end < lineLen && c <= 32 && c !== delimChar) {
+		c = line.charCodeAt(++end);
 	}
+	if (c === QUOTE) {
+		let close = line.indexOf('"', end + 1);
+		while (close !== -1 && line.charCodeAt(close + 1) === QUOTE) {
+			close = line.indexOf('"', close + 2);
+		}
+		if (close !== -1) end = close + 1;
+	}
+	while (end < lineLen && line.charCodeAt(end) !== delimChar) end++;
 	return end;
 }
 
@@ -110,8 +193,8 @@ function extractCSVValue(line: string, start: number, end: number): string {
 			line.charCodeAt(vEnd) === 34 &&
 			vEnd > vStart
 		) {
-			vStart++;
-			vEnd--;
+			const text = line.substring(vStart + 1, vEnd);
+			return text.includes('""') ? text.replaceAll('""', '"') : text;
 		}
 		return line.substring(vStart, vEnd + 1);
 	}
@@ -180,20 +263,7 @@ function processCSVRow(
 		const values = line.split(delimiter);
 		for (let k = 0; k < numActive; k++) {
 			const j = activeCols[k];
-			let val = values[j];
-
-			if (val !== undefined) {
-				val = val.trim();
-				if (
-					val.length > 1 &&
-					val.charCodeAt(0) === 34 &&
-					val.charCodeAt(val.length - 1) === 34
-				) {
-					val = val.substring(1, val.length - 1);
-				}
-			} else {
-				val = "";
-			}
+			const val = values[j] === undefined ? "" : cellText(values[j]);
 
 			data[k][actualRowCount] = parseValue(
 				val,
@@ -205,43 +275,21 @@ function processCSVRow(
 	}
 }
 
-async function* readCSVChunks(file: File) {
-	const stream = file.stream();
-	const reader = stream.getReader();
-	const decoder = new TextDecoder("utf-8");
-
+async function* readRecords(file: File, delimiter: string) {
+	const reader = file.stream().getReader();
+	const decode = createLineDecoder();
 	let buffer = "";
-	let isFirstChunk = true;
 
-	while (true) {
+	for (;;) {
 		const { done, value } = await reader.read();
-
-		if (value) {
-			buffer += decoder.decode(value, { stream: true });
-		} else {
-			buffer += decoder.decode();
-		}
-
-		// Strip BOM if present at the very beginning
-		if (isFirstChunk && buffer.charCodeAt(0) === 0xfeff) {
-			buffer = buffer.slice(1);
-		}
-
+		buffer += decode(value, done);
 		const lines = buffer.split(/\r?\n/);
-
 		// Keep the last partial line in the buffer
-		if (!done) {
-			buffer = lines.pop() || "";
-		} else {
-			buffer = "";
-		}
-
-		yield { lines, done };
-		isFirstChunk = false;
-
-		if (done) {
-			break;
-		}
+		buffer = done ? "" : (lines.pop() ?? "");
+		const { records, rest } = joinQuotedLines(lines, delimiter, done);
+		if (rest.length > 0) buffer = `${rest.join("\n")}\n${buffer}`;
+		yield records;
+		if (done) return;
 	}
 }
 
@@ -270,25 +318,15 @@ export async function parseCSV(file: File, settings?: ParseSettings) {
 
 	let isFirstLine = true;
 
-	for await (const { lines, done } of readCSVChunks(file)) {
-		for (let i = 0; i < lines.length; i++) {
-			const line = lines[i].trim();
+	for await (const records of readRecords(file, delimiter)) {
+		for (let i = 0; i < records.length; i++) {
+			// Not trimmed: a leading tab is an empty first cell.
+			const line = records[i];
 
-			// Skip lines that start with the comment character
-			if (commentChar && line.startsWith(commentChar)) {
-				continue;
-			}
-
-			if (!line) {
-				// Count every blank line except the artifact left by a trailing
-				// newline, which only appears as the last entry of the final chunk.
-				// (Per-chunk position is unreliable: readCSVChunks holds back the
-				// last partial line, so chunk boundaries are arbitrary.)
-				if (!(done && i === lines.length - 1)) {
-					lineCount++;
-				}
-				continue;
-			}
+			// Blank and comment lines do not count towards `startRow`, as in the
+			// import dialog's preview.
+			if (!line.trim()) continue;
+			if (commentChar && line.trimStart().startsWith(commentChar)) continue;
 
 			if (isFirstLine && lineCount === startRow - 1) {
 				const headerResult = processCSVHeader(
@@ -336,6 +374,9 @@ export async function parseCSV(file: File, settings?: ParseSettings) {
 
 	if (actualRowCount === 0 && lineCount === 0) {
 		throw new Error("Empty CSV file");
+	}
+	if (isFirstLine) {
+		throw new Error(`the file has no row ${startRow} to read column names from`);
 	}
 
 	for (let k = 0; k < numActive; k++) {

@@ -223,7 +223,7 @@ describe("useDataImport", () => {
 
 		it("toasts when the file cannot be read", async () => {
 			const file = new File(["x"], "a.csv");
-			vi.spyOn(file, "text").mockRejectedValueOnce(new Error("disk gone"));
+			vi.spyOn(file, "arrayBuffer").mockRejectedValueOnce(new Error("disk gone"));
 			const { result } = await open([file]);
 			expect(result.current.pendingFile).toBeNull();
 			expect(lastToast()).toMatchObject({

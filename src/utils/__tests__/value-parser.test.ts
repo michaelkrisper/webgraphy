@@ -16,7 +16,9 @@ describe("parseDate", () => {
 			process.env.TZ = "America/New_York";
 		});
 		afterEach(() => {
-			process.env.TZ = tz;
+			// Assigning undefined would set the zone to "undefined", i.e. UTC.
+			if (tz === undefined) delete process.env.TZ;
+			else process.env.TZ = tz;
 		});
 
 		it("parse as local midnight, the same as the formatted path", () => {
@@ -87,7 +89,56 @@ describe("parseDate", () => {
 	});
 });
 
+describe("parseDate with a format", () => {
+	const local = (...a: [number, number, number, number?, number?, number?]) =>
+		new Date(...a).getTime() / 1000;
+
+	it.each([
+		["05.03.2024 12:30:15", "DD.MM.YYYY HH:mm:ss", local(2024, 2, 5, 12, 30, 15)],
+		["5.3.2024 7:05", "DD.MM.YYYY HH:mm", local(2024, 2, 5, 7, 5)],
+		["05.03.2024", "DD.MM.YYYY HH:mm", local(2024, 2, 5)],
+		["05.03.24", "DD.MM.YY", local(2024, 2, 5)],
+		["05.03.98", "DD.MM.YY", local(1998, 2, 5)],
+		["20240305 1230", "YYYYMMDD HHmm", local(2024, 2, 5, 12, 30)],
+		["3/5/2024 2:30 PM", "MM/DD/YYYY hh:mm A", local(2024, 2, 5, 14, 30)],
+		["3/5/2024 12:30 am", "MM/DD/YYYY hh:mm A", local(2024, 2, 5, 0, 30)],
+		["Mar 5 2024", "MMM D YYYY", local(2024, 2, 5)],
+	])("%s as %s", (val, format, expected) => {
+		expect(parseDate(val, format)).toBe(expected);
+	});
+
+	it("keeps fractions of a second", () => {
+		const base = local(2024, 2, 5, 12, 0, 0);
+		const format = "YYYY-MM-DD HH:mm:ss";
+		expect(parseDate("2024-03-05 12:00:00,123", format)).toBe(base + 0.123);
+		expect(parseDate("2024-03-05 12:00:00.5", format)).toBe(base + 0.5);
+	});
+
+	it.each(["25.13.2024", "31.02.2024", "05.03."])(
+		"leaves %s empty instead of rolling it over",
+		(val) => {
+			expect(parseDate(val, "DD.MM.YYYY")).toBeNaN();
+		},
+	);
+});
+
 describe("parseValue", () => {
+	it.each([
+		["1,234.5", false, 1234.5],
+		["12,345,678.25", false, 12345678.25],
+		["1'234.5", false, 1234.5],
+		["1 234", false, 1234],
+		["1.234,5", true, 1234.5],
+		["-1.234.567", true, -1234567],
+		["0.123", true, 0.123],
+		["12,5 V", true, 12.5],
+		["0", false, 0],
+		["-2e-3", false, -0.002],
+		["Infinity", false, NaN],
+	])("reads %s (decimal comma: %s)", (val, isComma, expected) => {
+		expect(parseValue(val, null, isComma, new Map())).toBe(expected);
+	});
+
 	it("should return NaN for empty, null, or undefined values", () => {
 		expect(parseValue("", null, false, new Map())).toBeNaN();
 		expect(

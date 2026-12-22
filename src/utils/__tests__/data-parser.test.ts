@@ -332,8 +332,8 @@ describe("data-parser", () => {
 			expect(splitCSVLine("", ",")).toEqual([""]);
 		});
 
-		it("should handle unbalanced quotes", () => {
-			expect(splitCSVLine('a,"b,c', ",")).toEqual(["a", '"b,c']);
+		it("should not let an unbalanced quote swallow the next cells", () => {
+			expect(splitCSVLine('a,"b,c', ",")).toEqual(["a", '"b', "c"]);
 		});
 	});
 });

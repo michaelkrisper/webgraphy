@@ -1,5 +1,10 @@
 import type { ColumnConfig } from "../../../../types/import";
-import { splitCSVLine } from "../../../../utils/data-parser";
+import {
+	cellText,
+	headerNames,
+	joinQuotedLines,
+	splitCSVLine,
+} from "../../../../utils/csv-parser";
 import { secureJSONParse } from "../../../../utils/json";
 import { detectColumnTypeAndFormat } from "./detectors";
 
@@ -9,7 +14,24 @@ export interface PreviewData {
 	skippedLines: string[];
 	gapStart: number | null;
 	totalRows: number;
+	/** Rows from all over the preview text, for type detection. */
+	sample?: string[][];
 }
+
+const SAMPLE_ROWS = 200;
+
+/** The records the parser sees: no blank lines, no comment lines. */
+export const contentRecords = (
+	fileContent: string,
+	delimiter: string,
+	commentChar: string,
+): string[] =>
+	joinQuotedLines(fileContent.split(/\r?\n/), delimiter, true).records.filter(
+		(l) => {
+			const trimmed = l.trim();
+			return trimmed && !(commentChar && trimmed.startsWith(commentChar));
+		},
+	);
 
 export function generatePreviewData(
 	fileContent: string,
@@ -66,11 +88,7 @@ export function generatePreviewData(
 		}
 	}
 
-	const allLines = fileContent.split(/\r?\n/).filter((l) => l.trim());
-	const lines = allLines.filter((l) => {
-		const trimmed = l.trim();
-		return commentChar ? !trimmed.startsWith(commentChar) : true;
-	});
+	const lines = contentRecords(fileContent, delimiter, commentChar);
 
 	if (lines.length === 0) {
 		return {
@@ -85,16 +103,15 @@ export function generatePreviewData(
 	const headerRowIndex = Math.max(0, startRow - 1);
 	const skippedLines = lines.slice(0, headerRowIndex);
 	const headerLine = lines[headerRowIndex] || "";
-	const headers = splitCSVLine(headerLine, delimiter).map((h) =>
-		h.trim().replace(/^"|"$/g, ""),
-	);
+	const headers = headerNames(headerLine, delimiter);
 	const allDataLines = lines.slice(headerRowIndex + 1);
 	const { rows: keptLines, gapStart, totalRows } = trim(allDataLines);
-	const rows = keptLines.map((line) =>
-		splitCSVLine(line, delimiter).map((v) => v.trim().replace(/^"|"$/g, "")),
-	);
+	const toCells = (line: string) => splitCSVLine(line, delimiter).map(cellText);
+	const rows = keptLines.map(toCells);
+	const step = Math.max(1, Math.ceil(allDataLines.length / SAMPLE_ROWS));
+	const sample = allDataLines.filter((_, i) => i % step === 0).map(toCells);
 
-	return { headers, rows, skippedLines, gapStart, totalRows };
+	return { headers, rows, skippedLines, gapStart, totalRows, sample };
 }
 
 export function generateColumnConfigs(
@@ -106,21 +123,14 @@ export function generateColumnConfigs(
 	return previewData.headers.map((name, index) => {
 		const override = columnOverrides[index];
 
-		// First *non-empty* value, not first row: a gap in the leading row is
-		// ordinary in exported data, and typing the column off that one blank
-		// cell marks it "ignore", which drops the column before it ever reaches
-		// the chart. Only a column blank in every sampled row stays ignored.
-		const firstVal =
+		const values =
 			fileType === "json"
-				? (previewData.rows as Record<string, string>[]).find((row) => row[name])?.[
-						name
-					]
-				: (previewData.rows as string[][]).find((row) => row[index]?.trim())?.[
-						index
-					];
-
+				? (previewData.rows as Record<string, unknown>[]).map((row) => row[name])
+				: (previewData.sample ?? (previewData.rows as string[][])).map(
+						(row) => row[index],
+					);
 		const { type: autoType, dateFormat: autoFormat } = detectColumnTypeAndFormat(
-			firstVal,
+			values.map((v) => String(v ?? "")),
 			decimalPoint,
 		);
 
