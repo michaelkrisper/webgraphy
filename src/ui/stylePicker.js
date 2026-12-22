@@ -1,19 +1,19 @@
 // One popover for a series' colour, line style, points and line width.
 // Hovering a choice previews it on the chart, clicking applies it.
 
-import { graphStore } from "../store/graphStore";
+import { graphStore } from "../store/graphStore.js";
 import {
 	DEFAULT_LINE_WIDTH,
 	dashScale,
 	lineWidthOf,
 	lineWidthUpdate,
-} from "../utils/lineWidth";
+} from "../utils/lineWidth.js";
 import { colorPicker } from "./colorPicker.js";
 import { el, svg } from "./dom.js";
 import { closePopover, OPENS_POPOVER, togglePopover } from "./popover.js";
 import { view, watch } from "./view.js";
 
-/** @import { SeriesConfig } from "../services/persistence" */
+/** @import { SeriesConfig } from "../services/persistence.js" */
 /** @typedef {SeriesConfig["lineStyle"]} LineStyle */
 /** @typedef {SeriesConfig["pointStyle"]} PointStyle */
 

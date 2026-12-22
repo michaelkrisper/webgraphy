@@ -1,6 +1,6 @@
-import { AlertCircle, Check } from "../icons/iconData";
-import { graphStore } from "../store/graphStore";
-import { compileFormula, matchRegressionFormula } from "../utils/formula";
+import { AlertCircle, Check } from "../icons/iconData.js";
+import { graphStore } from "../store/graphStore.js";
+import { compileFormula, matchRegressionFormula } from "../utils/formula.js";
 import { button, openDialog, primaryButton } from "./dialog.js";
 import { el, own } from "./dom.js";
 import { formulaReference } from "./formulaReference.js";
@@ -12,9 +12,8 @@ import {
 	functionAround,
 } from "./formulaText.js";
 import { icon } from "./icon.js";
-import "./formula.css";
 
-/** @import { Dataset } from "../services/persistence" */
+/** @import { Dataset } from "../services/persistence.js" */
 /** @import { Suggestion } from "./formulaText.js" */
 
 /**

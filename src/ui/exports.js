@@ -8,22 +8,22 @@ import {
 	ImageDown,
 	Save,
 	Spline,
-} from "../icons/iconData";
-import { graphStore } from "../store/graphStore";
-import { notify } from "../store/notificationStore";
-import { THEMES } from "../themes";
-import { copyImageToClipboard } from "../utils/copyImage";
-import { SHORTCUTS, shortcutHint } from "../utils/shortcuts";
+} from "../icons/iconData.js";
+import { graphStore } from "../store/graphStore.js";
+import { notify } from "../store/notificationStore.js";
+import { THEMES } from "../themes.js";
+import { copyImageToClipboard } from "../utils/copyImage.js";
+import { SHORTCUTS, shortcutHint } from "../utils/shortcuts.js";
 import { el } from "./dom.js";
 import { icon } from "./icon.js";
 import { notifyFailure, openFiles } from "./imports.js";
 import { once } from "./once.js";
-import { loadThemeFonts, themeStore } from "./theme.js";
+import { themeStore } from "./theme.js";
 
-/** @import { ImageExportRequest } from "../services/export" */
-/** @import { ExportTheme } from "../services/exportOptions" */
+/** @import { ImageExportRequest } from "../services/export.js" */
+/** @import { ExportTheme } from "../services/exportOptions.js" */
 /** @import { MenuItem } from "./popover.js" */
-/** @import { Shortcut } from "../utils/shortcuts" */
+/** @import { Shortcut } from "../utils/shortcuts.js" */
 
 /** The plot as it is on screen. */
 function plotSize() {
@@ -43,20 +43,14 @@ function plotContent() {
  */
 async function loadExporter(choice) {
 	const [exporter, { exportThemeName, loadExportOptions }] = await Promise.all([
-		import("../services/export"),
-		import("../services/exportOptions"),
+		import("../services/export.js"),
+		import("../services/exportOptions.js"),
 	]);
 	const name = exportThemeName(
 		choice ?? loadExportOptions().theme,
 		themeStore.getState().name,
 	);
-	return {
-		exporter,
-		theme: THEMES[name],
-		// Measuring and embedding need the faces of the export theme, which are
-		// not loaded yet when it is not the one on screen.
-		loadFonts: () => loadThemeFonts(name),
-	};
+	return { exporter, theme: THEMES[name] };
 }
 
 /**
@@ -65,8 +59,8 @@ async function loadExporter(choice) {
  */
 async function saveImage(request, choice) {
 	try {
-		const { exporter, theme, loadFonts } = await loadExporter(choice);
-		await exporter.exportImage(plotContent(), request, theme, loadFonts);
+		const { exporter, theme } = await loadExporter(choice);
+		await exporter.exportImage(plotContent(), request, theme);
 	} catch (error) {
 		if (error instanceof Error && error.name === "CanvasSizeError")
 			notify({ kind: "error", message: error.message });
@@ -90,8 +84,7 @@ const asShown = (format) => ({
 // loading and drawing ride along as the item's pending promise.
 const copyImage = () =>
 	void copyImageToClipboard(async () => {
-		const { exporter, theme, loadFonts } = await loadExporter();
-		await loadFonts();
+		const { exporter, theme } = await loadExporter();
 		return exporter.renderImage(plotContent(), asShown("png"), theme);
 	});
 
@@ -99,7 +92,7 @@ const askImageOptions = once(async () => {
 	const size = plotSize();
 	const [{ openExportDialog }, { buildExportRequest }] = await Promise.all([
 		import("./exportDialog.js"),
-		import("../services/exportOptions"),
+		import("../services/exportOptions.js"),
 	]);
 	openExportDialog(size, (options) =>
 		saveImage(buildExportRequest(options, size), options.theme),
@@ -107,12 +100,12 @@ const askImageOptions = once(async () => {
 });
 
 async function exportVisibleData() {
-	const { exportVisibleCsv } = await import("../services/csvExport");
+	const { exportVisibleCsv } = await import("../services/csvExport.js");
 	await exportVisibleCsv(plotContent());
 }
 
 export const saveSession = once(async () => {
-	const session = await import("../services/session");
+	const session = await import("../services/session.js");
 	await session.saveSession();
 });
 

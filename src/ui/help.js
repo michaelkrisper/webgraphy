@@ -1,4 +1,4 @@
-import { SHORTCUTS } from "../utils/shortcuts";
+import { SHORTCUTS } from "../utils/shortcuts.js";
 import { openDialog } from "./dialog.js";
 import { el } from "./dom.js";
 import { helpSection, keys, shortcutSections } from "./shortcutList.js";

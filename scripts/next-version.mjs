@@ -24,6 +24,7 @@ const PLAIN = /^(\d+)\.(\d+)\.(\d+)$/;
 /**
  * Parses "vX.Y.Z" (or "X.Y.Z" when `prefixed` is false). Anything else,
  * pre-releases included, yields undefined.
+ * @param {string} text
  * @returns {Version | undefined}
  */
 export function parseVersion(text, prefixed = true) {
@@ -65,7 +66,7 @@ export function nextVersion({ pkgVersion, tags, headTags = [] }) {
 
 /** Reads the inputs of {@link nextVersion} from the git checkout at `cwd`. */
 export function readRepoState(cwd = process.cwd()) {
-	const git = (...args) =>
+	const git = (/** @type {string[]} */ ...args) =>
 		execFileSync("git", args, { cwd, encoding: "utf8" })
 			.split("\n")
 			.filter((line) => line.trim() !== "");
@@ -86,7 +87,7 @@ export function main(root = fileURLToPath(new URL("..", import.meta.url))) {
 		console.log(nextVersion(readRepoState(root)));
 		return 0;
 	} catch (err) {
-		console.error(err.message);
+		console.error(err instanceof Error ? err.message : err);
 		return 1;
 	}
 }

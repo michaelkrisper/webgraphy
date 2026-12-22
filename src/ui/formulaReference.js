@@ -1,10 +1,14 @@
 // The searchable list of functions and constants in the formula dialog.
 
-import { CONSTANTS, displayName, FUNCTIONS } from "../utils/formulaFunctions";
+import {
+	CONSTANTS,
+	displayName,
+	FUNCTIONS,
+} from "../utils/formulaFunctions.js";
 import { el, own } from "./dom.js";
 import { view } from "./view.js";
 
-/** @import { FormulaCategory } from "../utils/formulaFunctions" */
+/** @import { FormulaCategory } from "../utils/formulaFunctions.js" */
 
 /** @type {readonly (readonly [FormulaCategory, string])[]} */
 const CATEGORIES = [

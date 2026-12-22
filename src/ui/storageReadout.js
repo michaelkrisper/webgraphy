@@ -1,10 +1,10 @@
 // How much browser storage the data takes and whether it is safe there.
 
-import { onStorageChange, persistence } from "../services/persistence";
+import { onStorageChange, persistence } from "../services/persistence.js";
 import { el } from "./dom.js";
 import { view } from "./view.js";
 
-/** @import { StorageInfo } from "../services/persistence" */
+/** @import { StorageInfo } from "../services/persistence.js" */
 
 /** Writes come in bursts, and an estimate is not free. */
 const SETTLE_MS = 1000;

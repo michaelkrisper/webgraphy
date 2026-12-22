@@ -1,28 +1,17 @@
 // The colour theme: the user's choice, or else the system's light/dark
 // preference. Everything drawn by CSS reads it from custom properties.
 
-import { loadFontSet } from "../fonts";
-import { createStore } from "../store/createStore";
+import { createStore } from "../store/createStore.js";
 import {
 	THEME_COLOR_SCHEME,
 	THEME_CYCLE,
 	THEMES,
 	themeChromeColor,
-} from "../themes";
+} from "../themes.js";
 
-/** @import { FontSet } from "../fonts" */
-/** @import { Theme, ThemeName } from "../themes" */
+/** @import { Theme, ThemeName } from "../themes.js" */
 
 const STORAGE_KEY = "theme";
-
-/** @type {Record<ThemeName, FontSet>} */
-const FONTS = {
-	light: "plex",
-	dark: "plex",
-	matrix: "jetbrains",
-	winnie: "serif",
-	unicorn: "comic",
-};
 
 /** @type {Record<string, keyof Theme>} */
 const VARIABLES = {
@@ -82,13 +71,6 @@ export function chooseTheme(name) {
 }
 
 /**
- * Loads a theme's fonts without applying it, for drawing in another theme than
- * the one shown. Resolves once their faces are registered.
- * @param {ThemeName} name
- */
-export const loadThemeFonts = (name) => loadFontSet(FONTS[name]);
-
-/**
  * Every `<meta>` of that name: index.html has one theme-color per colour
  * scheme for the first paint, and a theme wins whatever the system says.
  * @param {string} name
@@ -103,7 +85,6 @@ function apply() {
 	const name = effectiveTheme();
 	const scheme = THEME_COLOR_SCHEME[name];
 	const root = document.documentElement;
-	void loadThemeFonts(name);
 	root.dataset.theme = name;
 	root.classList.toggle("dark", scheme === "dark");
 	root.style.colorScheme = scheme;

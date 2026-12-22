@@ -6,21 +6,33 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="author" content="Michael Krisper">
     <!-- First-paint chrome colours; ui/theme.js takes over once the app loads
-         (values pinned to src/themes.ts by themeChrome.test.ts). -->
+         (values pinned to src/themes.js by themeChrome.test.ts). -->
     <meta name="color-scheme" content="light dark">
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0c10">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="apple-touch-icon" href="pwa-192x192.png">
-    <!-- Security Enhancement: Content Security Policy. Fonts are self-hosted
-         (see src/fonts.ts), so no external font/style origins are needed. -->
+    <!-- Security Enhancement: Content Security Policy. Everything comes
+         from this server. -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests;" />
     <meta name="referrer" content="no-referrer" />
     <title>WebGraphy - High Performance Visualization</title>
     <meta name="description" content="Professional high-performance data visualization tool using WebGL." />
+    <link rel="stylesheet" href="src/fonts.css">
+    <link rel="stylesheet" href="src/ui/base.css">
+    <link rel="stylesheet" href="src/ui/app.css">
+    <link rel="stylesheet" href="src/ui/chart.css">
+    <link rel="stylesheet" href="src/ui/measure.css">
+    <link rel="stylesheet" href="src/ui/popover.css">
+    <link rel="stylesheet" href="src/ui/axisRange.css">
+    <link rel="stylesheet" href="src/ui/dialog.css">
+    <link rel="stylesheet" href="src/ui/importDialog.css">
+    <link rel="stylesheet" href="src/ui/formula.css">
+    <link rel="stylesheet" href="src/ui/exportDialog.css">
+    <link rel="stylesheet" href="src/ui/dataTable.css">
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.js"></script>
+    <script type="module" src="src/main.js"></script>
   </body>
 </html>

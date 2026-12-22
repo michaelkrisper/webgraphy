@@ -8,30 +8,32 @@ import {
 	EyeOff,
 	Hash,
 	Tag,
-} from "../icons/iconData";
-import { detectDecimalPoint, detectDelimiter } from "../utils/import/detectors";
-import { detectHeaderRow } from "../utils/import/headerRow";
+} from "../icons/iconData.js";
+import {
+	detectDecimalPoint,
+	detectDelimiter,
+} from "../utils/import/detectors.js";
+import { detectHeaderRow } from "../utils/import/headerRow.js";
 import {
 	contentRecords,
 	generateColumnConfigs,
 	generatePreviewData,
 	getPreferredXAxisColumn,
-} from "../utils/import/preview";
+} from "../utils/import/preview.js";
 import { button, openDialog, primaryButton } from "./dialog.js";
 import { el, own } from "./dom.js";
 import { icon } from "./icon.js";
 import { notifyFailure } from "./imports.js";
 import { OPENS_POPOVER, toggleMenu } from "./popover.js";
 import { memo } from "./view.js";
-import "./importDialog.css";
 
-/** @import { ParsedDataset } from "../services/persistence" */
-/** @import { ColumnConfig, ColumnType } from "../types/import" */
-/** @import { PreviewData } from "../utils/import/preview" */
+/** @import { ParsedDataset } from "../services/persistence.js" */
+/** @import { ColumnConfig, ColumnType } from "../types/import.js" */
+/** @import { PreviewData } from "../utils/import/preview.js" */
 /** @import { Child, Props } from "./dom.js" */
 /** @import { Source } from "./imports.js" */
 
-/** @type {readonly { type: ColumnType, icon: import("../icons/iconData").IconData, label: string, description: string }[]} */
+/** @type {readonly { type: ColumnType, icon: import("../icons/iconData.js").IconData, label: string, description: string }[]} */
 const TYPES = [
 	{
 		type: "numeric",

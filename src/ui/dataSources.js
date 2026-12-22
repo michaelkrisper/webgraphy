@@ -7,17 +7,17 @@ import {
 	Pencil,
 	SquareFunction,
 	Trash2,
-} from "../icons/iconData";
-import { graphStore } from "../store/graphStore";
-import { notify } from "../store/notificationStore";
+} from "../icons/iconData.js";
+import { graphStore } from "../store/graphStore.js";
+import { notify } from "../store/notificationStore.js";
 import {
 	deleteWithUndo,
 	removeSeriesWithUndo,
 	UNDO_HINT,
-} from "../store/undoToast";
-import { DEFAULT_X_AXIS_ID } from "../utils/axisCalculations";
-import { getColumnIndex } from "../utils/columns";
-import { buildSeriesConfig, pickYAxisIdForColumn } from "../utils/series";
+} from "../store/undoToast.js";
+import { DEFAULT_X_AXIS_ID } from "../utils/axisCalculations.js";
+import { getColumnIndex } from "../utils/columns.js";
+import { buildSeriesConfig, pickYAxisIdForColumn } from "../utils/series.js";
 import { el } from "./dom.js";
 import { icon, iconButton } from "./icon.js";
 import { once } from "./once.js";
@@ -25,7 +25,7 @@ import { OPENS_POPOVER, toggleMenu } from "./popover.js";
 import { section } from "./section.js";
 import { flush, view, watch } from "./view.js";
 
-/** @import { Dataset, SeriesConfig } from "../services/persistence" */
+/** @import { Dataset, SeriesConfig } from "../services/persistence.js" */
 
 const X_AXIS_COUNT = 9;
 
@@ -47,7 +47,7 @@ const editFormula = once(async (dataset, edited) => {
 
 /** @param {Dataset} dataset */
 async function exportDataset(dataset) {
-	const { exportDatasetCsv } = await import("../services/csvExport");
+	const { exportDatasetCsv } = await import("../services/csvExport.js");
 	await exportDatasetCsv(dataset);
 }
 

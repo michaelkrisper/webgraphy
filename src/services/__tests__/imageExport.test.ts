@@ -272,14 +272,10 @@ describe("exportImage with the save picker", () => {
 	let written: Blob[];
 	let order: string[];
 	let picker: ReturnType<typeof vi.fn>;
-	const loadFonts = vi.fn(async () => {
-		order.push("fonts");
-	});
 
 	beforeEach(() => {
 		written = [];
 		order = [];
-		loadFonts.mockClear();
 		picker = vi.fn(async ({ suggestedName }: { suggestedName: string }) => {
 			order.push("picker");
 			return {
@@ -300,12 +296,11 @@ describe("exportImage with the save picker", () => {
 		});
 	});
 
-	it("asks first, then loads the fonts, draws and writes the file", async () => {
+	it("asks first, then draws and writes the file", async () => {
 		await exportImage(
 			plot,
 			{ format: "png", width: 500, height: 400, pixelRatio: 2, fileName: "run" },
 			THEMES.light,
-			loadFonts,
 		);
 		expect(picker).toHaveBeenCalledWith(
 			expect.objectContaining({
@@ -313,7 +308,7 @@ describe("exportImage with the save picker", () => {
 				types: [IMAGE_FILE_TYPES.png],
 			}),
 		);
-		expect(order).toEqual(["picker", "fonts", "render"]);
+		expect(order).toEqual(["picker", "render"]);
 		expect(written).toHaveLength(1);
 		expect(written[0].type).toBe("image/png");
 		expect(downloads).toEqual([]);
@@ -340,9 +335,7 @@ describe("exportImage with the save picker", () => {
 			plot,
 			{ format: "png", width: 500, height: 400, pixelRatio: 1 },
 			THEMES.light,
-			loadFonts,
 		);
-		expect(loadFonts).not.toHaveBeenCalled();
 		expect(canvas.getContext).not.toHaveBeenCalled();
 		expect(written).toEqual([]);
 		expect(downloads).toEqual([]);

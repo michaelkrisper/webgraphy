@@ -1,7 +1,7 @@
 // Stands in for the app when it cannot show the saved workspace. As that
 // would happen again after a reload, it offers to delete what is saved.
 
-import { persistence } from "../services/persistence";
+import { persistence } from "../services/persistence.js";
 import { el } from "./dom.js";
 import { view } from "./view.js";
 

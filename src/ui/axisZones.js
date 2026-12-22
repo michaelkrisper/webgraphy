@@ -1,12 +1,12 @@
 // The strips along the axes: each moves, fits and renames its own axis, with
 // the mouse or, focused, from the keyboard.
 
-import { axisZoneDescription, axisZoneLabel } from "../chart/axisZoneLabel";
+import { axisZoneDescription, axisZoneLabel } from "../chart/axisZoneLabel.js";
 import { axisTitle } from "../chart/chartLayout.js";
-import { graphStore } from "../store/graphStore";
-import { axisStepForKey } from "../utils/keyboard";
-import { hasKey, SHORTCUTS } from "../utils/shortcuts";
-import { customYAxisTitle } from "../utils/yAxisTitle";
+import { graphStore } from "../store/graphStore.js";
+import { axisStepForKey } from "../utils/keyboard.js";
+import { hasKey, SHORTCUTS } from "../utils/shortcuts.js";
+import { customYAxisTitle } from "../utils/yAxisTitle.js";
 import { editAxisRange } from "./axisRange.js";
 import { el } from "./dom.js";
 import { fitAxis } from "./fits.js";
@@ -14,7 +14,7 @@ import { plot, plotLayout, plotSize, pointIn } from "./plot.js";
 import { view, watch } from "./view.js";
 import { stepAxis } from "./viewport.js";
 
-/** @import { XAxisConfig, YAxisConfig } from "../services/persistence" */
+/** @import { XAxisConfig, YAxisConfig } from "../services/persistence.js" */
 /** @import { Kind } from "./viewport.js" */
 
 /** The title takes this much of a y axis at its outer edge, */

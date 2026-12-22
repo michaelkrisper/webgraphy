@@ -1,5 +1,4 @@
 import { el } from "./dom.js";
-import "./popover.css";
 
 /** @import { Child } from "./dom.js" */
 

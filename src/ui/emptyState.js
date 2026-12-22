@@ -1,6 +1,6 @@
 // What the plot area shows while there is no data.
 
-import { graphStore } from "../store/graphStore";
+import { graphStore } from "../store/graphStore.js";
 import { el, svg } from "./dom.js";
 import { openFiles } from "./imports.js";
 import { plotLayout, plotSize } from "./plot.js";

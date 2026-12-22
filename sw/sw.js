@@ -1,5 +1,5 @@
 // The service worker: makes the app start offline and lets a deploy wait until
-// the user reloads. Plain script; pwa.ts prepends PRECACHE and ON_USE.
+// the user reloads. Plain script; scripts/site.mjs prepends PRECACHE and ON_USE.
 
 /* global PRECACHE, ON_USE */
 // PRECACHE: [path, content hash] of every file fetched at install.
@@ -14,33 +14,35 @@ const urlOf = (path) => new URL(path, self.registration.scope).href;
 const precached = new Map(PRECACHE.map(([path, hash]) => [urlOf(path), hash]));
 const onUse = new Set(ON_USE.map(urlOf));
 
+/** As scripts/site.mjs computes it. */
+async function hashOf(bytes) {
+	const digest = await crypto.subtle.digest("SHA-256", bytes);
+	return new Uint8Array(digest, 0, 8).toHex();
+}
+
 // Each build fills a cache of its own, so a waiting update never touches the
 // files the running version still loads.
 const BUILD = PRECACHE.map(([path, hash]) => path + hash).join();
 let buildCacheName;
 async function buildCache() {
-	if (!buildCacheName) {
-		const digest = await crypto.subtle.digest(
-			"SHA-256",
-			new TextEncoder().encode(BUILD),
-		);
-		const hex = Array.from(new Uint8Array(digest, 0, 8), (b) =>
-			b.toString(16).padStart(2, "0"),
-		).join("");
-		buildCacheName = `${APP_CACHE}-${hex}`;
-	}
+	buildCacheName ??= `${APP_CACHE}-${await hashOf(new TextEncoder().encode(BUILD))}`;
 	return caches.open(buildCacheName);
 }
 
 /** A copy that carries its hash, so the next build can take it over. */
 async function stamped(response, hash) {
+	const body = await response.arrayBuffer();
+	// In the middle of a deploy the server may still hand out the old file. The
+	// install fails then and the browser tries again later.
+	if ((await hashOf(body)) !== hash)
+		throw new Error(`${response.url} is not of this build`);
 	const headers = new Headers(response.headers);
 	headers.set(HASH_HEADER, hash);
 	// The body arrives decoded; and a rebuilt response has no `redirected`
 	// flag, with which browsers refuse to answer a navigation.
 	headers.delete("content-encoding");
 	headers.delete("content-length");
-	return new Response(await response.arrayBuffer(), { headers });
+	return new Response(body, { headers });
 }
 
 async function install() {
@@ -69,7 +71,7 @@ async function activate() {
 	for (const name of await caches.keys())
 		if (name !== buildCacheName && name !== ON_USE_CACHE)
 			await caches.delete(name);
-	// Files a deploy replaced have new names, so nothing asks for them again.
+	// A font that changes needs a new name: these are never fetched twice.
 	const cache = await caches.open(ON_USE_CACHE);
 	for (const request of await cache.keys())
 		if (!onUse.has(request.url)) await cache.delete(request);

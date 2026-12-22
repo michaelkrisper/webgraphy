@@ -3,8 +3,6 @@
 [![CI](https://github.com/michaelkrisper/webgraphy/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/michaelkrisper/webgraphy/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/github/v/tag/michaelkrisper/webgraphy?sort=semver&label=version)](https://github.com/michaelkrisper/webgraphy/releases)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Node.js](https://img.shields.io/badge/node-%3E%3D24-339933.svg)](package.json)
-[![TypeScript](https://img.shields.io/badge/TypeScript-6-3178c6.svg)](tsconfig.json)
 
 A desktop-first data plotting app that runs entirely in the browser. It renders
 millions of points with WebGL2 and stays responsive while you pan and zoom.
@@ -81,7 +79,8 @@ The user interface is in English.
   and evaluated row by row in a worker; there is no `eval`.
 - **UI** is plain JavaScript on the browser's own building blocks (`<dialog>`,
   popovers, CSS anchor positioning), without a framework or any other runtime
-  library.
+  library. The browser runs the source files as they are: native modules,
+  no bundler, no compile step, and nothing loaded from another server.
 - **State** lives in one store (`src/store/`), persisted to IndexedDB and
   validated on load.
 
@@ -102,7 +101,7 @@ The user interface is in English.
 ## Keyboard shortcuts
 
 Press `?` in the app to see this list. It is generated from
-`src/utils/shortcuts.ts`, the same table the handlers use.
+`src/utils/shortcuts.js`, the same table the handlers use.
 
 **Chart**
 
@@ -174,8 +173,8 @@ columns are ordinary undoable steps and show a toast with an Undo button;
 ranges and fits are view changes, like zooming (Alt+Left steps back). Without
 WebMCP support nothing is loaded. To enable the origin trial on a deployment,
 register the origin for the WebMCP trial and store the token as the repository
-variable `WEBMCP_OT_TOKEN`; CI builds with it as `VITE_WEBMCP_OT_TOKEN`, and it
-is injected as an `origin-trial` meta tag at runtime.
+variable `WEBMCP_OT_TOKEN`; CI adds it to the page as an
+`origin-trial` meta tag.
 
 ## Privacy
 
@@ -191,24 +190,24 @@ is injected as an `origin-trial` meta tag at runtime.
 
 ## Development
 
-Requires Node.js >= 24 and npm.
+Requires Node.js >= 26 and npm, for the tools only: any web server that serves
+the folders `.` and `public` runs the app.
 
 ```bash
 npm install
 npm run dev
 ```
 
-| Script                            | Purpose                                                                                                       |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `npm run dev` / `npm run preview` | Vite dev server / serve the production build                                                                  |
-| `npm run build`                   | Type-check (`tsc -b`) and `vite build` in parallel; either failing fails the build                            |
-| `npm run typecheck`               | `tsc -b` only                                                                                                 |
-| `npm run lint`                    | ESLint (Biome only formats)                                                                                   |
-| `npm run format` / `format:check` | Biome formatter; CI enforces `format:check`                                                                   |
-| `npm test`                        | Vitest, one-shot; `npx vitest run --coverage` enforces the coverage thresholds as CI does                     |
-| `npm run e2e`                     | Playwright smoke and visual regression against the production build (`npx playwright install chromium` first) |
-| `npm run analyze`                 | Production build plus a per-module report in `dist/bundle-report.html`                                        |
-| `npm run bench:check`             | Hot-path benchmarks vs. `bench-baseline.json`; advisory locally, binding in CI                                |
+| Script                            | Purpose                                                                                                    |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `npm run dev` / `npm run preview` | Serve the sources / the finished site                                                                      |
+| `npm run build`                   | Put the site together in `dist/`: sources, version, module and service worker lists                        |
+| `npm run typecheck`               | Check the JSDoc types with `tsc`; it emits nothing                                                         |
+| `npm run lint`                    | ESLint (Biome only formats)                                                                                |
+| `npm run format` / `format:check` | Biome formatter; CI enforces `format:check`                                                                |
+| `npm test`                        | Vitest, one-shot; `npx vitest run --coverage` enforces the coverage thresholds as CI does                  |
+| `npm run e2e`                     | Playwright smoke and visual regression against the finished site (`npx playwright install chromium` first) |
+| `npm run bench:check`             | Hot-path benchmarks vs. `bench-baseline.json`; advisory locally, binding in CI                             |
 
 When you change `package.json`, commit the updated `package-lock.json` with it.
 Run format, lint and tests before opening a pull request.
@@ -218,7 +217,7 @@ Run format, lint and tests before opening a pull request.
 A single workflow, [`.github/workflows/ci.yml`](.github/workflows/ci.yml), runs
 on pull requests and pushes to `main`:
 
-- `quality`: format check, lint, tests with coverage, build, precache check.
+- `quality`: format check, lint, types, tests with coverage, build.
 - `e2e`: Playwright in a pinned container.
 - `bench`: benchmarks against the baseline.
 - `server`: uploads `dist` to the server, on `main`

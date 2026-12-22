@@ -10,7 +10,7 @@ export default defineConfig([
 		extends: [js.configs.recommended, tseslint.configs.recommended],
 		languageOptions: {
 			ecmaVersion: 2020,
-			globals: { ...globals.browser, __APP_VERSION__: "readonly" },
+			globals: globals.browser,
 		},
 	},
 ]);

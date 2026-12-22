@@ -1,6 +1,6 @@
 import { el, svg } from "./dom.js";
 
-/** @import { IconData } from "../icons/iconData" */
+/** @import { IconData } from "../icons/iconData.js" */
 
 /**
  * Decorative unless given an accessible name.

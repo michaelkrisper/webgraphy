@@ -2,20 +2,25 @@
 // shows the values and what lies between them. Another panel has statistics
 // of the visible range.
 
-import { drawPins } from "../chart/measure/drawPins";
+import { drawPins } from "../chart/measure/drawPins.js";
 import {
 	buildReadout,
 	DASH,
 	formatNumber,
-} from "../chart/measure/measureFormat";
-import { measureKeyAction } from "../chart/measure/measureKeys";
-import { addPin, NO_PINS, pinFromSnap, removePin } from "../chart/measure/pins";
-import { buildStatsRows } from "../chart/measure/visibleStats";
-import { X } from "../icons/iconData";
-import { graphStore } from "../store/graphStore";
-import { getAxisById } from "../utils/axisCalculations";
-import { formatCount } from "../utils/displayFormat";
-import { SHORTCUTS, shortcutHint } from "../utils/shortcuts";
+} from "../chart/measure/measureFormat.js";
+import { measureKeyAction } from "../chart/measure/measureKeys.js";
+import {
+	addPin,
+	NO_PINS,
+	pinFromSnap,
+	removePin,
+} from "../chart/measure/pins.js";
+import { buildStatsRows } from "../chart/measure/visibleStats.js";
+import { X } from "../icons/iconData.js";
+import { graphStore } from "../store/graphStore.js";
+import { getAxisById } from "../utils/axisCalculations.js";
+import { formatCount } from "../utils/displayFormat.js";
+import { SHORTCUTS, shortcutHint } from "../utils/shortcuts.js";
 import { surfaceOf } from "./chartInput.js";
 import { el } from "./dom.js";
 import { icon } from "./icon.js";
@@ -26,9 +31,8 @@ import { swatch } from "./swatch.js";
 import { currentTheme, themeStore } from "./theme.js";
 import { memo, view, watch } from "./view.js";
 import { liveAxes, onFrame } from "./viewport.js";
-import "./measure.css";
 
-/** @import { Pin, PinId, PinPair } from "../chart/measure/pins" */
+/** @import { Pin, PinId, PinPair } from "../chart/measure/pins.js" */
 /** @import { Child } from "./dom.js" */
 
 /** A press that moves further than this is a pan, not a click. */

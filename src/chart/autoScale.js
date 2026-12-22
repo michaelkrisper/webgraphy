@@ -1,13 +1,13 @@
 // Which range an axis needs to show its data.
 
-import { mapRangeInScale } from "../utils/axisScale";
-import { findFirstGE, findLastLE } from "../utils/binarySearch";
-import { getColumnIndex } from "../utils/columns";
-import { AXIS_PADDING_RATIO, columnBounds, unite } from "./newSeriesFit";
-import { getOrComputeMonotonicity } from "./seriesPrep";
+import { mapRangeInScale } from "../utils/axisScale.js";
+import { findFirstGE, findLastLE } from "../utils/binarySearch.js";
+import { getColumnIndex } from "../utils/columns.js";
+import { AXIS_PADDING_RATIO, columnBounds, unite } from "./newSeriesFit.js";
+import { getOrComputeMonotonicity } from "./seriesPrep.js";
 
-/** @import { Dataset, SeriesConfig } from "../services/persistence" */
-/** @import { Axis, Range } from "./ranges" */
+/** @import { Dataset, SeriesConfig } from "../services/persistence.js" */
+/** @import { Axis, Range } from "./ranges.js" */
 
 // Columns never change, so whether one is sorted is found out once.
 /** @type {WeakMap<Float32Array, boolean>} */

@@ -4,14 +4,14 @@
 import {
 	CHART_KEYS_DESCRIPTION,
 	describeChart,
-} from "../chart/chartDescription";
+} from "../chart/chartDescription.js";
 import { sceneContext } from "../chart/chartLayout.js";
 import { createRenderer } from "../chart/renderer.js";
-import { ChartGantt, Expand } from "../icons/iconData";
-import { graphStore } from "../store/graphStore";
-import { hexToRgba } from "../utils/colors";
-import { lineWidthOf } from "../utils/lineWidth";
-import { SHORTCUTS, shortcutHint } from "../utils/shortcuts";
+import { ChartGantt, Expand } from "../icons/iconData.js";
+import { graphStore } from "../store/graphStore.js";
+import { hexToRgba } from "../utils/colors.js";
+import { lineWidthOf } from "../utils/lineWidth.js";
+import { SHORTCUTS, shortcutHint } from "../utils/shortcuts.js";
 import { axisZones } from "./axisZones.js";
 import { crosshair } from "./crosshair.js";
 import { el } from "./dom.js";
@@ -26,8 +26,8 @@ import { schedule, view, watch } from "./view.js";
 import { onFrame, requestFrame } from "./viewport.js";
 import "./chartInput.js";
 
-/** @import { RenderFailure } from "../chart/renderFailure" */
-/** @import { RendererSeriesInput } from "../chart/rendererCore" */
+/** @import { RenderFailure } from "../chart/renderFailure.js" */
+/** @import { RendererSeriesInput } from "../chart/rendererCore.js" */
 
 const canvas = el("canvas", {
 	role: "img",

@@ -6,20 +6,19 @@ import {
 	formatTableValue,
 	MAX_TABLE_ROWS,
 	plotTableToTsv,
-} from "../chart/plotDataTable";
-import { ClipboardCopy, Download } from "../icons/iconData";
-import { exportVisibleCsv } from "../services/csvExport";
-import { graphStore } from "../store/graphStore";
-import { notify } from "../store/notificationStore";
-import { formatCount } from "../utils/displayFormat";
+} from "../chart/plotDataTable.js";
+import { ClipboardCopy, Download } from "../icons/iconData.js";
+import { exportVisibleCsv } from "../services/csvExport.js";
+import { graphStore } from "../store/graphStore.js";
+import { notify } from "../store/notificationStore.js";
+import { formatCount } from "../utils/displayFormat.js";
 import { button, openDialog, primaryButton } from "./dialog.js";
 import { el } from "./dom.js";
 import { icon } from "./icon.js";
 import { memo, watch } from "./view.js";
-import "./dataTable.css";
 
 /** @typedef {Parameters<typeof buildPlotDataTable>[0]} PlotDataTableInput */
-/** @import { PlotTableSeries } from "../chart/plotDataTable" */
+/** @import { PlotTableSeries } from "../chart/plotDataTable.js" */
 
 /** @param {readonly PlotTableSeries[]} tables */
 async function copyTables(tables) {
