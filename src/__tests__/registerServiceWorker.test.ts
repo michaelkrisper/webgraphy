@@ -4,6 +4,8 @@ import { notificationStore } from "../store/notificationStore";
 
 const flushPendingSaves = vi.fn().mockResolvedValue(undefined);
 vi.mock("../store/graphStore", () => ({ flushPendingSaves }));
+const site = vi.hoisted(() => ({ APP_VERSION: "1.2.3" }));
+vi.mock("../version", () => site);
 
 class FakeWorker extends EventTarget {
 	state = "installing";
@@ -41,7 +43,6 @@ describe("registerServiceWorker", () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
 		vi.clearAllMocks();
-		vi.stubEnv("PROD", true);
 		vi.stubGlobal("location", { reload });
 		notificationStore.setState({ notifications: [] });
 		registration = new FakeRegistration();
@@ -56,7 +57,6 @@ describe("registerServiceWorker", () => {
 
 	afterEach(() => {
 		Reflect.deleteProperty(navigator, "serviceWorker");
-		vi.unstubAllEnvs();
 		vi.unstubAllGlobals();
 		vi.useRealTimers();
 	});
@@ -74,10 +74,10 @@ describe("registerServiceWorker", () => {
 	}
 
 	it("does nothing without service worker support or in development", async () => {
-		vi.stubEnv("PROD", false);
+		site.APP_VERSION = "dev";
 		await register();
 		expect(container.register).not.toHaveBeenCalled();
-		vi.stubEnv("PROD", true);
+		site.APP_VERSION = "1.2.3";
 		Reflect.deleteProperty(navigator, "serviceWorker");
 		await expect(register()).resolves.toBeDefined();
 	});

@@ -40,25 +40,8 @@ export function getModelContext() {
 		: null;
 }
 
-/**
- * The token is known at build time only, so it comes in as a meta tag
- * instead of an Origin-Trial header, which must exist before the API is probed.
- * @param {string} token
- * @returns {void}
- */
-export function injectOriginTrialToken(token) {
-	const meta = document.createElement("meta");
-	meta.httpEquiv = "origin-trial";
-	meta.content = token;
-	document.head.append(meta);
-}
-
-/**
- * @param {string | undefined} [token]
- * @returns {void}
- */
-export function startWebMcp(token = import.meta.env.VITE_WEBMCP_OT_TOKEN) {
-	if (token) injectOriginTrialToken(token);
+/** @returns {void} */
+export function startWebMcp() {
 	const mc = getModelContext();
 	if (!mc) return;
 	void import("./register.js").then((m) => m.registerWebMcpTools(mc));

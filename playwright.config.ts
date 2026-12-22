@@ -49,9 +49,8 @@ export default defineConfig({
 		},
 	],
 	webServer: {
-		// Tests the production bundle, not the dev server — that is what
-		// actually ships, service worker and all.
-		command: "npm run preview -- --port 4173 --strictPort",
+		// Tests the finished site, service worker and all.
+		command: "npm run preview",
 		url: "http://localhost:4173",
 		reuseExistingServer: !process.env.CI,
 		timeout: 60_000,

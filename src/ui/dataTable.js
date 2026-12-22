@@ -16,7 +16,6 @@ import { button, openDialog, primaryButton } from "./dialog.js";
 import { el } from "./dom.js";
 import { icon } from "./icon.js";
 import { memo, watch } from "./view.js";
-import "./dataTable.css";
 
 /** @typedef {Parameters<typeof buildPlotDataTable>[0]} PlotDataTableInput */
 /** @import { PlotTableSeries } from "../chart/plotDataTable.js" */

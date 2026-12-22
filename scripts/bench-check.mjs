@@ -40,12 +40,14 @@ const MAX_TRUSTED_RME = 8;
 
 const update = process.argv.includes("--update");
 
+/** @param {string} path */
 function loadRun(path) {
 	if (!existsSync(path)) {
 		console.error(`Missing ${path} — run \`npm run bench\` first.`);
 		process.exit(1);
 	}
 	const raw = JSON.parse(readFileSync(path, "utf8"));
+	/** @type {Record<string, { hz: number, rme: number }>} */
 	const out = {};
 	let compute = null;
 	let controlEnd = null;
@@ -81,6 +83,7 @@ function loadRun(path) {
 		process.exit(1);
 	}
 	const control = compute;
+	/** @type {Record<string, { cost: number, rme: number }>} */
 	const costs = {};
 	for (const [name, { hz, rme }] of Object.entries(out)) {
 		// Cost relative to the control: higher means slower.
@@ -91,14 +94,20 @@ function loadRun(path) {
 	return { costs, controlHz: { compute }, drift };
 }
 
-/** Middle value; the mean of the two middle ones for an even count. */
+/**
+ * Middle value; the mean of the two middle ones for an even count.
+ * @param {number[]} values
+ */
 function median(values) {
 	const sorted = [...values].sort((a, b) => a - b);
 	const mid = sorted.length >> 1;
 	return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-/** A signed percentage, always with its sign, for the delta column. */
+/**
+ * A signed percentage, always with its sign, for the delta column.
+ * @param {number} v
+ */
 const pct = (v) => `${v >= 0 ? "+" : ""}${(v * 100).toFixed(1)}%`;
 
 const run = loadRun(RESULT_FILE);

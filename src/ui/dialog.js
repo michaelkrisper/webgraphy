@@ -4,7 +4,6 @@ import { el } from "./dom.js";
 import { icon } from "./icon.js";
 import { toaster } from "./toaster.js";
 import { view } from "./view.js";
-import "./dialog.css";
 
 /** @import { Child } from "./dom.js" */
 

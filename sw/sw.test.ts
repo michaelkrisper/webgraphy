@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,6 +13,9 @@ class FakeCache {
 	keys = async () => [...this.entries.keys()].map((url) => ({ url }));
 	delete = async (request: { url: string }) => this.entries.delete(request.url);
 }
+
+const hash = (body: string) =>
+	createHash("sha256").update(body).digest("hex").slice(0, 16);
 
 /** The browser around the worker: storage and network outlive each build. */
 let stores: Map<string, FakeCache>;
@@ -92,8 +96,8 @@ describe("service worker", () => {
 	});
 
 	const first: [string, string][] = [
-		["index.html", "h1"],
-		["assets/a.js", "ha"],
+		["index.html", hash("page 1")],
+		["assets/a.js", hash("a")],
 	];
 
 	it("serves the app offline once installed", async () => {
@@ -118,6 +122,14 @@ describe("service worker", () => {
 		await expect(sw.install()).rejects.toThrow("404");
 	});
 
+	it("fails to install when a deploy is only half done", async () => {
+		const next = start([["index.html", hash("page 2")]]);
+		await expect(next.install()).rejects.toThrow("not of this build");
+		network.set("index.html", "page 2");
+		await next.install();
+		expect(await next.get("", { mode: "navigate" })).toBe("page 2");
+	});
+
 	it("downloads only what changed and keeps the old build until activated", async () => {
 		const old = start(first);
 		await old.install();
@@ -126,8 +138,8 @@ describe("service worker", () => {
 		fetched.length = 0;
 
 		const next = start([
-			["index.html", "h2"],
-			["assets/a.js", "ha"],
+			["index.html", hash("page 2")],
+			["assets/a.js", hash("a")],
 		]);
 		await next.install();
 		expect(fetched).toEqual(["index.html"]);

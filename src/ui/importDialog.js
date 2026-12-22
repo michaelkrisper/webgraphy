@@ -26,7 +26,6 @@ import { icon } from "./icon.js";
 import { notifyFailure } from "./imports.js";
 import { OPENS_POPOVER, toggleMenu } from "./popover.js";
 import { memo } from "./view.js";
-import "./importDialog.css";
 
 /** @import { ParsedDataset } from "../services/persistence.js" */
 /** @import { ColumnConfig, ColumnType } from "../types/import.js" */

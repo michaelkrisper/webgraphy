@@ -6,7 +6,6 @@ import { SHORTCUTS, shortcutHint } from "../utils/shortcuts.js";
 import { el } from "./dom.js";
 import { closePopover, togglePopover } from "./popover.js";
 import { moveTo, targetOf } from "./viewport.js";
-import "./axisRange.css";
 
 /** @import { Kind } from "./viewport.js" */
 

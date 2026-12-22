@@ -31,7 +31,6 @@ import { swatch } from "./swatch.js";
 import { currentTheme, themeStore } from "./theme.js";
 import { memo, view, watch } from "./view.js";
 import { liveAxes, onFrame } from "./viewport.js";
-import "./measure.css";
 
 /** @import { Pin, PinId, PinPair } from "../chart/measure/pins.js" */
 /** @import { Child } from "./dom.js" */

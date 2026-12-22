@@ -66,19 +66,19 @@ jobs:
         run: npm run format:check
       - name: Lint
         run: npm run lint
+      - name: Types
+        run: npm run typecheck
       - name: Test (with coverage thresholds)
         run: npx vitest run --coverage
       - name: Build
-        # The release version, so the deployed bundle shows exactly the tag
-        # it ships under. Empty off main: appVersion.ts uses git describe.
+        # The release version, so the site shows exactly the tag it ships
+        # under. Empty off main: appVersion.mjs uses git describe then.
         # WEBMCP_OT_TOKEN (repository variable, optional) is the Chrome origin
-        # trial token for WebMCP, injected as a meta tag.
+        # trial token for WebMCP, added as a meta tag.
         env:
           APP_VERSION: ${{ steps.version.outputs.version }}
-          VITE_WEBMCP_OT_TOKEN: ${{ vars.WEBMCP_OT_TOKEN }}
+          WEBMCP_OT_TOKEN: ${{ vars.WEBMCP_OT_TOKEN }}
         run: npm run build
-      - name: Precache check
-        run: node scripts/precache-check.mjs
       - name: Upload site
         if: steps.version.outputs.version != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -93,9 +93,8 @@ jobs:
   # never generated on a developer machine. To refresh them, dispatch CI with
   # `update-snapshots` and commit the files from the e2e-snapshots artifact.
   #
-  # Builds its own bundle rather than downloading quality's `dist`: needing
-  # quality would start Playwright only after the coverage run, which costs
-  # more wall time than the build it saves.
+  # Puts its own site together rather than downloading quality's `dist`, which
+  # would start Playwright only after the coverage run.
   e2e:
     runs-on: ubuntu-latest
     permissions:

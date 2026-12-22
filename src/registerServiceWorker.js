@@ -1,6 +1,7 @@
 import { flushPendingSaves } from "./store/graphStore.js";
 import { notify } from "./store/notificationStore.js";
 import { logger } from "./utils/logger.js";
+import { APP_VERSION } from "./version.js";
 
 /** The app lives in one long-lived tab, so poll for deploys instead of waiting for a navigation. */
 export const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
@@ -12,8 +13,8 @@ export const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
  */
 export async function registerServiceWorker() {
 	const container = navigator.serviceWorker;
-	// Absent on insecure origins; the dev server has no service worker.
-	if (!container || !import.meta.env.PROD) return;
+	// Absent on insecure origins; the sources come without a service worker.
+	if (!container || APP_VERSION === "dev") return;
 	/** @type {ServiceWorkerRegistration} */
 	let registration;
 	try {

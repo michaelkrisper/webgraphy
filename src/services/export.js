@@ -215,23 +215,21 @@ function checkCanvasLimit({ format, width, height, pixelRatio }) {
 
 /**
  * Saves an SVG or PNG of the plot where the user picks, or as a download.
- * `loadFonts` runs after the picker (which needs the click's user activation)
- * and before drawing. Cancelling the picker is silent; a PNG beyond the
+ * The picker comes first, as it needs the click's user activation.
+ * Cancelling it is silent; a PNG beyond the
  * browser's canvas limits rejects with CanvasSizeError before it opens.
  * @param {PlotSnapshot} plot
  * @param {ImageExportRequest} request
  * @param {Theme} theme
- * @param {() => Promise<void>} [loadFonts]
  * @returns {Promise<void>}
  */
-export async function exportImage(plot, request, theme, loadFonts) {
+export async function exportImage(plot, request, theme) {
 	checkCanvasLimit(request);
 	const target = await chooseSaveTarget(
 		`${request.fileName ?? "webgraphy-export"}.${request.format}`,
 		IMAGE_FILE_TYPES[request.format],
 	);
 	if (!target) return;
-	await loadFonts?.();
 	await target.write(await renderImage(plot, request, theme));
 }
 

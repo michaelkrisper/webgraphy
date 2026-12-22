@@ -9,7 +9,6 @@ import { createStore } from "../store/createStore.js";
 import { graphStore } from "../store/graphStore.js";
 import { el } from "./dom.js";
 import { memo } from "./view.js";
-import "./chart.css";
 
 /** @typedef {{ x: number, y: number }} Point */
 

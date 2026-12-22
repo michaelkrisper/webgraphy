@@ -27,6 +27,7 @@ import { SESSION_EXTENSION } from "../utils/importFile.js";
 import { logger } from "../utils/logger.js";
 import { SHORTCUTS, shortcutHint } from "../utils/shortcuts.js";
 import * as z from "../utils/schema.js";
+import { APP_VERSION } from "../version.js";
 /** @import { DataColumn, Dataset } from "./persistence.js" */
 import { ConfigSchema, parseViewport } from "./persistenceSchemas.js";
 
@@ -149,7 +150,7 @@ export async function encodeSession(content, createdAt = new Date()) {
 	}));
 	/** @type {SessionHeader} */
 	const header = {
-		app: __APP_VERSION__,
+		app: APP_VERSION,
 		createdAt: createdAt.toISOString(),
 		viewport: { xAxes: content.xAxes, yAxes: content.yAxes },
 		config: {

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { resolveAppVersion } from "./appVersion.ts";
+import { resolveAppVersion } from "../appVersion.mjs";
 
 const pkgVersion = (
 	JSON.parse(readFileSync("package.json", "utf8")) as { version: string }

@@ -1,10 +1,6 @@
 import { defineConfig } from "vitest/config";
-import { resolveAppVersion } from "./appVersion.ts";
 
 export default defineConfig(({ mode }) => ({
-	define: {
-		__APP_VERSION__: JSON.stringify(resolveAppVersion()),
-	},
 	test: {
 		globals: true,
 		// Tests that need a DOM say so: `// @vitest-environment jsdom`. The

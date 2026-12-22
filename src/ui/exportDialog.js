@@ -13,7 +13,6 @@ import {
 } from "../services/exportOptions.js";
 import { button, openDialog, primaryButton } from "./dialog.js";
 import { el } from "./dom.js";
-import "./exportDialog.css";
 
 /** @import { ImageExportOptions } from "../services/exportOptions.js" */
 /** @typedef {{ width: number, height: number }} Size */

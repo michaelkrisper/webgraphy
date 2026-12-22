@@ -18,7 +18,7 @@ import { el } from "./dom.js";
 import { icon } from "./icon.js";
 import { notifyFailure, openFiles } from "./imports.js";
 import { once } from "./once.js";
-import { loadThemeFonts, themeStore } from "./theme.js";
+import { themeStore } from "./theme.js";
 
 /** @import { ImageExportRequest } from "../services/export.js" */
 /** @import { ExportTheme } from "../services/exportOptions.js" */
@@ -50,13 +50,7 @@ async function loadExporter(choice) {
 		choice ?? loadExportOptions().theme,
 		themeStore.getState().name,
 	);
-	return {
-		exporter,
-		theme: THEMES[name],
-		// Measuring and embedding need the faces of the export theme, which are
-		// not loaded yet when it is not the one on screen.
-		loadFonts: () => loadThemeFonts(name),
-	};
+	return { exporter, theme: THEMES[name] };
 }
 
 /**
@@ -65,8 +59,8 @@ async function loadExporter(choice) {
  */
 async function saveImage(request, choice) {
 	try {
-		const { exporter, theme, loadFonts } = await loadExporter(choice);
-		await exporter.exportImage(plotContent(), request, theme, loadFonts);
+		const { exporter, theme } = await loadExporter(choice);
+		await exporter.exportImage(plotContent(), request, theme);
 	} catch (error) {
 		if (error instanceof Error && error.name === "CanvasSizeError")
 			notify({ kind: "error", message: error.message });
@@ -90,8 +84,7 @@ const asShown = (format) => ({
 // loading and drawing ride along as the item's pending promise.
 const copyImage = () =>
 	void copyImageToClipboard(async () => {
-		const { exporter, theme, loadFonts } = await loadExporter();
-		await loadFonts();
+		const { exporter, theme } = await loadExporter();
 		return exporter.renderImage(plotContent(), asShown("png"), theme);
 	});
 

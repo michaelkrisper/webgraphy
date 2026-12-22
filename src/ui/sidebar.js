@@ -26,6 +26,7 @@ import { THEME_CYCLE } from "../themes.js";
 import { DEFAULT_X_AXIS_ID } from "../utils/axisCalculations.js";
 import { SHORTCUTS, shortcutHint } from "../utils/shortcuts.js";
 import { releaseVersion } from "../utils/version.js";
+import { APP_VERSION } from "../version.js";
 import { dataSources } from "./dataSources.js";
 import {
 	openDataTable,
@@ -262,8 +263,8 @@ const footer = el(
 		{ class: "sb-footer-links" },
 		el(
 			"span",
-			{ class: "sb-footer-version", title: `v${__APP_VERSION__}` },
-			releaseVersion(__APP_VERSION__),
+			{ class: "sb-footer-version", title: `v${APP_VERSION}` },
+			releaseVersion(APP_VERSION),
 		),
 		el("span", { class: "sb-footer-sep", "aria-hidden": true }, "|"),
 		el(

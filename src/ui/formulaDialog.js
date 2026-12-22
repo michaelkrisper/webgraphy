@@ -12,7 +12,6 @@ import {
 	functionAround,
 } from "./formulaText.js";
 import { icon } from "./icon.js";
-import "./formula.css";
 
 /** @import { Dataset } from "../services/persistence.js" */
 /** @import { Suggestion } from "./formulaText.js" */

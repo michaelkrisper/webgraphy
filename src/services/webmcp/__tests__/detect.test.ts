@@ -1,11 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-	getModelContext,
-	injectOriginTrialToken,
-	type ModelContext,
-	startWebMcp,
-} from "../detect";
+import { getModelContext, type ModelContext, startWebMcp } from "../detect";
 
 const registerWebMcpTools = vi.fn();
 vi.mock("../register", () => ({ registerWebMcpTools }));
@@ -22,7 +17,7 @@ afterEach(() => {
 		'meta[http-equiv="origin-trial"]',
 	))
 		m.remove();
-	vi.unstubAllEnvs();
+
 	registerWebMcpTools.mockClear();
 });
 
@@ -51,36 +46,17 @@ describe("getModelContext", () => {
 });
 
 describe("startWebMcp", () => {
-	const metas = () =>
-		document.head.querySelectorAll<HTMLMetaElement>(
-			'meta[http-equiv="origin-trial"]',
-		);
-
-	it("injects the origin-trial token as a meta tag", () => {
-		injectOriginTrialToken("abc");
-		expect(metas()).toHaveLength(1);
-		expect(metas()[0].content).toBe("abc");
-	});
-
-	it("does nothing, and loads nothing, without the API or a token", async () => {
-		startWebMcp(undefined);
-		await vi.dynamicImportSettled();
-		expect(metas()).toHaveLength(0);
-		expect(registerWebMcpTools).not.toHaveBeenCalled();
-	});
-
-	it("reads the build-time token before probing", async () => {
-		vi.stubEnv("VITE_WEBMCP_OT_TOKEN", "from-env");
+	it("loads nothing without the API", async () => {
 		startWebMcp();
-		expect(metas()[0].content).toBe("from-env");
+		await vi.dynamicImportSettled();
+		expect(registerWebMcpTools).not.toHaveBeenCalled();
 	});
 
 	it("loads and registers the tools when the API exists", async () => {
 		const mc = fake();
 		install(document, mc);
-		startWebMcp("tok");
+		startWebMcp();
 		await vi.dynamicImportSettled();
 		await vi.waitFor(() => expect(registerWebMcpTools).toHaveBeenCalledWith(mc));
-		expect(metas()).toHaveLength(1);
 	});
 });
