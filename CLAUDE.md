@@ -70,6 +70,10 @@ The hot path. `ChartContainer.tsx` orchestrates; it does **not** re-render per f
 - Pan/zoom and keyboard nav mutate **target ref objects** (`targetXAxes`/`targetYs`), and a `requestAnimationFrame` loop interpolates → redraws imperatively, only writing back to the store when interaction settles (`syncStoreUpdates.ts`). This ref+rAF indirection is deliberate: do not "simplify" it into render-driven state, and avoid adding store subscriptions or React state on the per-frame path.
 - Layout math is extracted into pure, individually-tested modules (`computeAxesLayout`, `buildXAxisLayout`, `axisGutters`, `seriesPrep`, `drawSeries`, `buildOverlay`, `overlayGeometry`, etc.). Prefer adding/adjusting these pure functions over inlining logic into components.
 
+### Service worker — `sw/sw.js`, `pwa.ts`
+
+Hand-written, no Workbox. The build plugin in `pwa.ts` writes `dist/sw.js` as the file list of the build plus `sw/sw.js`; `cachePolicy` decides per file between precache, kept from first use (Excel worker, fonts of the non-default themes) and never. Each build fills its own cache and takes unchanged files over from the previous one by content hash. `src/registerServiceWorker.ts` offers updates through a toast; a deploy never takes over on its own. The manifest is `public/manifest.webmanifest`.
+
 ### WebMCP — `src/services/webmcp/`
 
 When the browser exposes `document.modelContext` (origin trial; token injected at build time from `VITE_WEBMCP_OT_TOKEN`), `register.ts` registers the tools in `tools.ts` so an in-browser agent can inspect and drive the chart. Tools return metadata and aggregates only, never rows; `stats.ts` reports only a count for fewer than 5 values.

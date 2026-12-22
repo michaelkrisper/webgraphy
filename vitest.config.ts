@@ -1,7 +1,6 @@
 import path from "node:path";
 import preact from "@preact/preset-vite";
 import { defineConfig } from "vitest/config";
-import { VitePWA } from "vite-plugin-pwa";
 import { resolveAppVersion } from "./appVersion.ts";
 
 export default defineConfig(({ mode }) => ({
@@ -13,10 +12,6 @@ export default defineConfig(({ mode }) => ({
 		// leaves to Node get them in src/__tests__/setup.ts. No HMR or
 		// preact/debug here, so tests run what production runs.
 		preact({ devToolsEnabled: false, prefreshEnabled: false }),
-		VitePWA({
-			registerType: "autoUpdate",
-			injectRegister: null,
-		}),
 	],
 	test: {
 		globals: true,
@@ -54,10 +49,6 @@ export default defineConfig(({ mode }) => ({
 	resolve: {
 		alias: {
 			"@": path.resolve(import.meta.dirname, "./src"),
-			"virtual:pwa-register": path.resolve(
-				import.meta.dirname,
-				"src/__tests__/mock-pwa-register.ts",
-			),
 		},
 	},
 }));

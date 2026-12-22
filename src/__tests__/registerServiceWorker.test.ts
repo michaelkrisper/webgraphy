@@ -1,118 +1,164 @@
-import type { RegisterSWOptions } from "virtual:pwa-register";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-	dismissNotification,
-	useNotificationStore,
-} from "../store/useNotificationStore";
+import { useNotificationStore } from "../store/useNotificationStore";
 
-const updateSW = vi.fn().mockResolvedValue(undefined);
-const registerSW = vi.fn<(options: RegisterSWOptions) => typeof updateSW>(
-	() => updateSW,
-);
 const flushPendingSaves = vi.fn().mockResolvedValue(undefined);
-
-vi.mock("virtual:pwa-register", () => ({ registerSW }));
 vi.mock("../store/useGraphStore", () => ({ flushPendingSaves }));
 
-const { registerServiceWorker, UPDATE_CHECK_INTERVAL_MS } = await import(
-	"../registerServiceWorker"
-);
-
-const toasts = () => useNotificationStore.getState().notifications;
-
-function register(): RegisterSWOptions {
-	registerServiceWorker();
-	return registerSW.mock.calls.at(-1)?.[0] as RegisterSWOptions;
+class FakeWorker extends EventTarget {
+	state = "installing";
+	postMessage = vi.fn();
+	become(state: string) {
+		this.state = state;
+		this.dispatchEvent(new Event("statechange"));
+	}
 }
 
+class FakeRegistration extends EventTarget {
+	installing: FakeWorker | null = null;
+	waiting: FakeWorker | null = null;
+	active: FakeWorker | null = null;
+	update = vi.fn().mockResolvedValue(undefined);
+	/** Runs a new worker up to "installed". */
+	deploy() {
+		const worker = new FakeWorker();
+		this.installing = worker;
+		this.dispatchEvent(new Event("updatefound"));
+		this.installing = null;
+		this.waiting = worker;
+		worker.become("installed");
+		return worker;
+	}
+}
+
+const toasts = () => useNotificationStore.getState().notifications;
+const reload = vi.fn();
+
 describe("registerServiceWorker", () => {
+	let registration: FakeRegistration;
+	let container: EventTarget & { register: ReturnType<typeof vi.fn> };
+
 	beforeEach(() => {
 		vi.useFakeTimers();
 		vi.clearAllMocks();
+		vi.stubEnv("PROD", true);
+		vi.stubGlobal("location", { reload });
+		useNotificationStore.setState({ notifications: [] });
+		registration = new FakeRegistration();
+		container = Object.assign(new EventTarget(), {
+			register: vi.fn().mockResolvedValue(registration),
+		});
+		Object.defineProperty(navigator, "serviceWorker", {
+			value: container,
+			configurable: true,
+		});
 	});
 
 	afterEach(() => {
-		for (const n of toasts()) dismissNotification(n.id);
+		Reflect.deleteProperty(navigator, "serviceWorker");
+		vi.unstubAllEnvs();
+		vi.unstubAllGlobals();
 		vi.useRealTimers();
 	});
 
-	it("deletes the unprefixed runtime caches of older builds", () => {
-		const del = vi.fn().mockResolvedValue(true);
-		vi.stubGlobal("caches", { delete: del });
-		try {
-			register();
-			expect(del.mock.calls.map((c) => c[0])).toEqual([
-				"excel-worker",
-				"theme-fonts",
-			]);
-		} finally {
-			vi.unstubAllGlobals();
-		}
+	/** A fresh module, as in a newly opened tab. */
+	async function register() {
+		vi.resetModules();
+		const store = await import("../store/useNotificationStore");
+		const module = await import("../registerServiceWorker");
+		await module.registerServiceWorker();
+		return {
+			interval: module.UPDATE_CHECK_INTERVAL_MS,
+			toasts: () => store.useNotificationStore.getState().notifications,
+		};
+	}
+
+	it("does nothing without service worker support or in development", async () => {
+		vi.stubEnv("PROD", false);
+		await register();
+		expect(container.register).not.toHaveBeenCalled();
+		vi.stubEnv("PROD", true);
+		Reflect.deleteProperty(navigator, "serviceWorker");
+		await expect(register()).resolves.toBeDefined();
 	});
 
-	it("registers immediately in prompt mode with update callbacks", () => {
-		const options = register();
-		expect(options.immediate).toBe(true);
-		expect(options.onNeedRefresh).toBeTypeOf("function");
-		expect(options.onOfflineReady).toBeTypeOf("function");
+	it("survives a failed registration", async () => {
+		container.register.mockRejectedValue(new Error("denied"));
+		await register();
+		expect(toasts()).toEqual([]);
 	});
 
-	it("shows a persistent Reload toast that flushes saves before updating", async () => {
-		const order: string[] = [];
-		flushPendingSaves.mockImplementationOnce(async () => {
-			order.push("flush");
-		});
-		updateSW.mockImplementationOnce(async () => {
-			order.push("update");
-		});
-
-		register().onNeedRefresh?.();
-		const toast = toasts().at(-1);
-		expect(toast).toMatchObject({
-			kind: "info",
-			message: "A new version is available",
-			durationMs: Infinity,
-		});
-		expect(updateSW).not.toHaveBeenCalled();
-
-		toast?.action?.onAction();
-		await vi.waitFor(() => expect(updateSW).toHaveBeenCalledWith(true));
-		expect(order).toEqual(["flush", "update"]);
+	it("announces offline readiness after the first install", async () => {
+		const worker = new FakeWorker();
+		registration.installing = worker;
+		const tab = await register();
+		// The browser may report the same worker once more.
+		registration.dispatchEvent(new Event("updatefound"));
+		worker.become("installed");
+		expect(tab.toasts()).toMatchObject([
+			{ kind: "success", message: "Ready to work offline" },
+		]);
 	});
 
-	it("still updates when flushing fails", async () => {
+	it("offers a reload that saves first, then switches versions", async () => {
+		registration.active = new FakeWorker();
+		const tab = await register();
+		const worker = registration.deploy();
+		expect(tab.toasts()).toMatchObject([
+			{
+				kind: "info",
+				message: "A new version is available",
+				durationMs: Infinity,
+			},
+		]);
+		expect(worker.postMessage).not.toHaveBeenCalled();
+
+		let saved = () => {};
+		flushPendingSaves.mockReturnValueOnce(
+			new Promise<void>((resolve) => {
+				saved = resolve;
+			}),
+		);
+		tab.toasts()[0].action?.onAction();
+		await vi.advanceTimersByTimeAsync(1);
+		expect(worker.postMessage).not.toHaveBeenCalled();
+		saved();
+		await vi.advanceTimersByTimeAsync(1);
+		expect(worker.postMessage).toHaveBeenCalledWith({ type: "SKIP_WAITING" });
+		expect(reload).not.toHaveBeenCalled();
+		container.dispatchEvent(new Event("controllerchange"));
+		expect(reload).toHaveBeenCalledOnce();
+	});
+
+	it("still switches when saving fails", async () => {
+		registration.active = new FakeWorker();
+		registration.waiting = new FakeWorker();
+		const tab = await register();
 		flushPendingSaves.mockRejectedValueOnce(new Error("quota"));
-		register().onNeedRefresh?.();
-		toasts().at(-1)?.action?.onAction();
-		await vi.waitFor(() => expect(updateSW).toHaveBeenCalledWith(true));
+		tab.toasts()[0].action?.onAction();
+		await vi.advanceTimersByTimeAsync(1);
+		expect(registration.waiting.postMessage).toHaveBeenCalled();
 	});
 
-	it("announces offline readiness once", () => {
-		const options = register();
-		options.onOfflineReady?.();
-		options.onOfflineReady?.();
-		const ready = toasts().filter((n) => n.message === "Ready to work offline");
-		expect(ready).toHaveLength(1);
-		expect(ready[0].kind).toBe("success");
+	it("just reloads when the new version is active already", async () => {
+		registration.active = new FakeWorker();
+		const tab = await register();
+		registration.deploy();
+		registration.waiting = null;
+		tab.toasts()[0].action?.onAction();
+		await vi.advanceTimersByTimeAsync(1);
+		expect(reload).toHaveBeenCalledOnce();
 	});
 
-	it("checks for updates hourly while online", () => {
-		const update = vi.fn().mockResolvedValue(undefined);
-		const registration = {
-			installing: null,
-			update,
-		} as unknown as ServiceWorkerRegistration;
-		register().onRegisteredSW?.("sw.js", registration);
-
-		vi.advanceTimersByTime(UPDATE_CHECK_INTERVAL_MS - 1);
-		expect(update).not.toHaveBeenCalled();
+	it("checks for updates hourly while online", async () => {
+		const { interval } = await register();
+		vi.advanceTimersByTime(interval - 1);
+		expect(registration.update).not.toHaveBeenCalled();
 		vi.advanceTimersByTime(1);
-		expect(update).toHaveBeenCalledTimes(1);
+		expect(registration.update).toHaveBeenCalledTimes(1);
 
 		const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
-		vi.advanceTimersByTime(UPDATE_CHECK_INTERVAL_MS);
-		expect(update).toHaveBeenCalledTimes(1);
+		vi.advanceTimersByTime(interval);
+		expect(registration.update).toHaveBeenCalledTimes(1);
 		online.mockRestore();
-		vi.clearAllTimers();
 	});
 });

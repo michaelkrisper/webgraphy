@@ -24,7 +24,7 @@ const metaContent = (html: string, attrs: string) =>
 
 describe("theme chrome colours", () => {
 	const html = read("../../index.html");
-	const viteConfig = read("../../vite.config.ts");
+	const manifest = JSON.parse(read("../../public/manifest.webmanifest"));
 
 	it("index.html carries the light and dark chrome colours", () => {
 		expect(metaContent(html, 'media="\\(prefers-color-scheme: light\\)"')).toBe(
@@ -37,12 +37,8 @@ describe("theme chrome colours", () => {
 	});
 
 	it("the manifest matches the light theme", () => {
-		expect(/theme_color: "([^"]+)"/.exec(viteConfig)?.[1]).toBe(
-			themeChromeColor("light"),
-		);
-		expect(/background_color: "([^"]+)"/.exec(viteConfig)?.[1]).toBe(
-			THEMES.light.plotBg,
-		);
+		expect(manifest.theme_color).toBe(themeChromeColor("light"));
+		expect(manifest.background_color).toBe(THEMES.light.plotBg);
 	});
 
 	it.each(Object.keys(THEMES) as ThemeName[])(

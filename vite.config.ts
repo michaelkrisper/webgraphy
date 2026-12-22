@@ -1,9 +1,8 @@
 import preact from "@preact/preset-vite";
 import { visualizer } from "rollup-plugin-visualizer";
-import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
 import { resolveAppVersion } from "./appVersion.ts";
-import { workbox } from "./pwaWorkbox.ts";
+import { serviceWorker } from "./pwa.ts";
 
 // Cross-origin isolation enables SharedArrayBuffer, which the render worker
 // uses for the per-frame viewport handoff (falls back to postMessage without
@@ -45,78 +44,7 @@ export default defineConfig({
 					}),
 				]
 			: []),
-		VitePWA({
-			// "prompt": a deploy waits for the user's "Reload" toast
-			// (src/registerServiceWorker.ts) instead of reloading mid-import.
-			registerType: "prompt",
-			injectRegister: null,
-			includeAssets: ["favicon.svg", "pwa-192x192.png", "pwa-512x512.png"],
-			// Manifest icons are precached through includeAssets/globPatterns
-			// instead, so globIgnores can keep the maskable one out.
-			includeManifestIcons: false,
-			workbox,
-			manifest: {
-				// Resolves against start_url: the identity existing installs already have.
-				id: "./",
-				name: "WebGraphy",
-				short_name: "WebGraphy",
-				description:
-					"Professional high-performance data visualization tool using WebGL.",
-				// Light theme plot surface, as index.html (pinned in themeChrome.test.ts).
-				theme_color: "#ffffff",
-				background_color: "#ffffff",
-				display: "standalone",
-				icons: [
-					{
-						src: "pwa-192x192.png",
-						sizes: "192x192",
-						type: "image/png",
-						purpose: "any",
-					},
-					{
-						src: "pwa-512x512.png",
-						sizes: "512x512",
-						type: "image/png",
-						purpose: "any",
-					},
-					{
-						src: "pwa-maskable-512x512.png",
-						sizes: "512x512",
-						type: "image/png",
-						purpose: "maskable",
-					},
-				],
-				screenshots: [
-					{
-						src: "screenshot-wide.png",
-						sizes: "1280x800",
-						type: "image/png",
-						form_factor: "wide",
-						label: "Multiple series on independent axes",
-					},
-				],
-				launch_handler: { client_mode: "focus-existing" },
-				// Opened files reach the app through launchQueue (useLaunchQueue).
-				file_handlers: [
-					{
-						action: "./",
-						accept: {
-							"text/csv": [".csv"],
-							"text/tab-separated-values": [".tsv"],
-							"text/plain": [".txt"],
-							"application/json": [".json"],
-							"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [
-								".xlsx",
-							],
-							"application/vnd.ms-excel": [".xls"],
-							"application/vnd.oasis.opendocument.spreadsheet": [".ods"],
-							// Saved sessions (services/session.ts); importFiles routes them.
-							"application/x-webgraphy": [".webgraphy"],
-						},
-					},
-				],
-			},
-		}),
+		serviceWorker(),
 	],
 	base: "./",
 	test: {

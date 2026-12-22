@@ -1,12 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const mockRegisterSW = vi.fn();
+const registerServiceWorker = vi.fn();
 const mockRender = vi.fn();
 const mockCreateRoot = vi.fn(() => ({ render: mockRender }));
 
-vi.mock("virtual:pwa-register", () => ({
-	registerSW: mockRegisterSW,
-}));
+vi.mock("./registerServiceWorker", () => ({ registerServiceWorker }));
 
 vi.mock("react-dom/client", () => ({
 	default: {
@@ -33,9 +31,7 @@ describe("main.tsx", () => {
 		await import("./main");
 		await vi.dynamicImportSettled();
 
-		expect(mockRegisterSW).toHaveBeenCalledWith(
-			expect.objectContaining({ immediate: true }),
-		);
+		expect(registerServiceWorker).toHaveBeenCalledOnce();
 		expect(mockCreateRoot).toHaveBeenCalledWith(root);
 		expect(mockRender).toHaveBeenCalled();
 	});
@@ -44,9 +40,7 @@ describe("main.tsx", () => {
 		await import("./main");
 		await vi.dynamicImportSettled();
 
-		expect(mockRegisterSW).toHaveBeenCalledWith(
-			expect.objectContaining({ immediate: true }),
-		);
+		expect(registerServiceWorker).toHaveBeenCalledOnce();
 		expect(mockCreateRoot).not.toHaveBeenCalled();
 	});
 });
