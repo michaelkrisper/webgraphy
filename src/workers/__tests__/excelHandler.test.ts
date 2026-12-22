@@ -143,4 +143,50 @@ describe("handleExcelRequest", () => {
 		expect(res.preview).toBe("");
 		expect(res.previewTruncated).toBe(false);
 	});
+
+	describe("cell formats", () => {
+		const styled = (z: string, v: number) =>
+			({ t: "n", v, z }) as XLSX.CellObject;
+		async function firstSheet(
+			rows: unknown[][],
+			bookType: XLSX.BookType,
+			date1904 = false,
+		) {
+			const book = XLSX.utils.book_new();
+			book.Workbook = { WBProps: { date1904 } };
+			XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(rows), "S");
+			const bytes = XLSX.write(book, { type: "array", bookType });
+			return (await openBook(new File([bytes], `b.${bookType}`))).preview;
+		}
+
+		it.each(["xlsx", "xlsb", "biff8", "ods"] as const)(
+			"%s: numbers keep their precision, dates become ISO text",
+			async (bookType) => {
+				const rows = [
+					["date", "value", "share"],
+					[
+						styled("m/d/yy h:mm", 45356.521),
+						styled("#,##0.00", 1234.56789),
+						styled("0%", 0.125),
+					],
+				];
+				expect(await firstSheet(rows, bookType)).toBe(
+					"date,value,share\n2024-03-05 12:30:14.400,1234.56789,0.125",
+				);
+			},
+		);
+
+		it("writes whole days without a time and times as shown", async () => {
+			const rows = [
+				["d", "t"],
+				[styled("m/d/yy", 45356), styled("h:mm:ss", 0.5)],
+			];
+			expect(await firstSheet(rows, "xlsx")).toBe("d,t\n2024-03-05,12:00:00");
+		});
+
+		it("honours the 1904 date system", async () => {
+			const rows = [["d"], [styled("m/d/yy", 45356 - 1462)]];
+			expect(await firstSheet(rows, "xlsx", true)).toBe("d\n2024-03-05");
+		});
+	});
 });

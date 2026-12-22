@@ -12,7 +12,9 @@ import {
 	detectDelimiter,
 	detectDecimalPoint,
 } from "./ImportSettings/utils/detectors";
+import { detectHeaderRow } from "./ImportSettings/utils/headerRow";
 import {
+	contentRecords,
 	generatePreviewData,
 	generateColumnConfigs,
 	getPreferredXAxisColumn,
@@ -92,6 +94,9 @@ export const ImportSettingsDialog: React.FC<ImportSettingsDialogProps> = ({
 		detectDecimalPoint(fileContent, initialDelimiter(fileContent)),
 	);
 
+	// null = the detected header row
+	const [startRowOverride, setStartRowOverride] = useState<number | null>(null);
+
 	// Reset derived state when file content or type changes
 	const [prevFileContent, setPrevFileContent] = useState(fileContent);
 	const [prevFileType, setPrevFileType] = useState(fileType);
@@ -102,8 +107,8 @@ export const ImportSettingsDialog: React.FC<ImportSettingsDialogProps> = ({
 		const d = initialDelimiter(fileContent);
 		setDelimiter(d);
 		setDecimalPoint(detectDecimalPoint(fileContent, d));
+		setStartRowOverride(null);
 	}
-	const [startRow, setStartRow] = useState<number>(1);
 	const [commentChar, setCommentChar] = useState<string>("#");
 	const hintId = useId();
 	// Stores per-column user overrides, keyed by column index
@@ -120,8 +125,23 @@ export const ImportSettingsDialog: React.FC<ImportSettingsDialogProps> = ({
 	// The typed fields re-parse the preview once typing pauses (200 ms), not
 	// per keystroke. The delimiter is a select: it applies at once, together
 	// with the decimal point detected for it.
-	const debouncedStartRow = useDebouncedValue(startRow, 200);
-	const debouncedCommentChar = useDebouncedValue(commentChar, 200);
+	const typedCommentChar = useDebouncedValue(commentChar, 200);
+	// Spreadsheets have no comment lines; "#" there is a column name or "#N/A".
+	const debouncedCommentChar = fileType === "excel" ? "" : typedCommentChar;
+	const detectedStartRow = useMemo(
+		() =>
+			fileType === "json"
+				? 1
+				: detectHeaderRow(
+						contentRecords(fileContent, delimiter, debouncedCommentChar),
+						delimiter,
+						decimalPoint,
+					),
+		[fileContent, fileType, delimiter, debouncedCommentChar, decimalPoint],
+	);
+	const startRow = startRowOverride ?? detectedStartRow;
+	const debouncedStartRow =
+		useDebouncedValue(startRowOverride, 200) ?? detectedStartRow;
 
 	const previewData = useMemo(
 		() =>
@@ -293,7 +313,7 @@ export const ImportSettingsDialog: React.FC<ImportSettingsDialogProps> = ({
 									id="import-start-row"
 									type="number"
 									min="1"
-									title="Row with the column names; rows above it are skipped"
+									title="Row with the column names, found automatically; rows above it are skipped"
 									value={startRow}
 									onChange={(e) => {
 										const input = e.currentTarget;
@@ -305,7 +325,7 @@ export const ImportSettingsDialog: React.FC<ImportSettingsDialogProps> = ({
 										// Preact does not re-render when the clamped row is the
 										// current one, so the field would keep showing e.g. 0.
 										if (row !== n) input.value = String(row);
-										setStartRow(row);
+										setStartRowOverride(row);
 									}}
 									onBlur={(e) => {
 										e.currentTarget.value = String(startRow);

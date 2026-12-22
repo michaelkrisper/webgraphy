@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { parseCSV, splitCSVLine } from "../csv-parser";
+import { joinQuotedLines, parseCSV, splitCSVLine } from "../csv-parser";
 import { ColumnConfigEntry } from "../parser-types";
 
 // Helper to create a mock File with a working stream() method
@@ -188,5 +188,90 @@ describe("parseCSV", () => {
 		expect(result.rowCount).toBe(2000);
 		expect(result.data[0][0]).toBe(0);
 		expect(result.data[0][1999]).toBe(1999);
+	});
+});
+
+describe("parseCSV on real-world files", () => {
+	const bytesFile = (...chunks: Uint8Array[]) =>
+		({
+			stream: () =>
+				new ReadableStream({
+					start(c) {
+						for (const chunk of chunks) c.enqueue(chunk);
+						c.close();
+					},
+				}),
+		}) as unknown as File;
+	const column = (data: Float64Array) => Array.from(data);
+
+	test("keeps an empty first cell of a tab-separated row", async () => {
+		const file = createMockFile("a\tb\tc\n1\t2\t3\n\t5\t6");
+		const { data } = await parseCSV(file, { delimiter: "\t" });
+		expect(data.map(column)).toEqual([
+			[1, NaN],
+			[2, 5],
+			[3, 6],
+		]);
+	});
+
+	test("counts the header row like the preview, without blank lines", async () => {
+		const file = createMockFile("meta\n\n# note\nt,v\n1,10");
+		const result = await parseCSV(file, { startRow: 2, commentChar: "#" });
+		expect(result.columns).toEqual(["t", "v"]);
+		expect(column(result.data[1])).toEqual([10]);
+	});
+
+	test("rejects a header row past the end of the file", async () => {
+		await expect(
+			parseCSV(createMockFile("a,b\n1,2"), { startRow: 9 }),
+		).rejects.toThrow("no row 9");
+	});
+
+	test("reads a quoted cell that spans lines and chunks", async () => {
+		const file = createMockFile('t,"Temp\n(C)",v\n1,"x\ny",3\n4,z,6');
+		const result = await parseCSV(file);
+		expect(result.columns).toEqual(["t", "Temp (C)", "v"]);
+		expect(column(result.data[2])).toEqual([3, 6]);
+	});
+
+	test("a stray quote does not swallow the following rows", async () => {
+		const file = createMockFile('size,v\n5" pipe,1\n"open,2\n7,3');
+		const result = await parseCSV(file);
+		expect(column(result.data[1])).toEqual([1, 2, 3]);
+	});
+
+	test("decodes Windows-1252, even when it only shows up late", async () => {
+		const latin1 = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0));
+		const result = await parseCSV(
+			bytesFile(latin1("t,v\n1,ok\n"), latin1("2,20 \u00b0C\n3,\u00e4")),
+			{ columnConfigs: [{ index: 1, type: "categorical" }] },
+		);
+		expect([...result.categoricalMaps[1].keys()]).toEqual(["ok", "20 °C", "ä"]);
+	});
+
+	test("decodes UTF-16 by its byte order mark", async () => {
+		const text = "\ufefft;°C\n1;2";
+		const bytes = new Uint8Array(text.length * 2);
+		const view = new DataView(bytes.buffer);
+		for (let i = 0; i < text.length; i++) {
+			view.setUint16(i * 2, text.charCodeAt(i), true);
+		}
+		const result = await parseCSV(bytesFile(bytes), { delimiter: ";" });
+		expect(result.columns).toEqual(["t", "°C"]);
+		expect(column(result.data[1])).toEqual([2]);
+	});
+});
+
+describe("joinQuotedLines", () => {
+	test("hands back an open record until more lines arrive", () => {
+		expect(joinQuotedLines(["1,2", '3,"a'], ",", false)).toEqual({
+			records: ["1,2"],
+			rest: ['3,"a'],
+		});
+	});
+
+	test("gives up on a quote that never closes", () => {
+		const lines = ['"open', ...Array.from({ length: 200 }, () => "x")];
+		expect(joinQuotedLines(lines, ",", false).records).toEqual(lines);
 	});
 });

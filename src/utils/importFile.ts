@@ -1,3 +1,5 @@
+import { createLineDecoder } from "./textEncoding";
+
 export type ImportFileType = "csv" | "json" | "excel" | "session";
 
 /** Saved workspaces; opened by `services/session`, not the import dialog. */
@@ -46,11 +48,17 @@ export async function readTextHead(
 	file: Blob,
 	maxBytes = PREVIEW_HEAD_BYTES,
 ): Promise<{ text: string; truncated: boolean }> {
-	if (file.size <= maxBytes)
-		return { text: await file.text(), truncated: false };
-	const head = await file.slice(0, maxBytes).text();
-	const cut = head.lastIndexOf("\n");
-	return { text: cut > 0 ? head.slice(0, cut) : head, truncated: true };
+	const truncated = file.size > maxBytes;
+	const head = truncated ? file.slice(0, maxBytes) : file;
+	const bytes = new Uint8Array(await head.arrayBuffer());
+	const decode = createLineDecoder();
+	if (!truncated) return { text: decode(bytes, true), truncated };
+	const lines = decode(bytes, false);
+	const cut = lines.lastIndexOf("\n");
+	return {
+		text: cut > 0 ? lines.slice(0, cut) : lines || decode(undefined, true),
+		truncated,
+	};
 }
 
 /**
@@ -58,7 +66,7 @@ export async function readTextHead(
  * row as well, since a lone line is nothing to plot.
  */
 export function isTabularText(text: string): boolean {
-	const [first, second] = text.trimStart().split("\n", 2);
+	const [first, second] = text.replace(/^[\r\n]+/, "").split("\n", 2);
 	return !!second && first.includes("\t") && second.includes("\t");
 }
 

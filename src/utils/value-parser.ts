@@ -18,35 +18,89 @@ export function parseValue(
 		}
 		return categoricalMap.get(val) ?? 0;
 	}
-	const p = parseFloat(isComma ? val.replace(",", ".") : val);
-	return Number.isNaN(p) ? NaN : p;
+	return parseNumber(val, isComma);
 }
 
-interface DateFormatIndices {
-	yIdx: number;
-	moIdx: number;
-	dIdx: number;
-	hIdx: number;
-	miIdx: number;
-	sIdx: number;
+const GROUPED_INT =
+	/^[+-]?[1-9]\d{0,2}([.,' \u00a0\u202f\u2019])\d{3}(?:\1\d{3})*(?!\d)/;
+
+/** Drops thousands separators and turns the decimal point into a dot. */
+function normalizeNumber(val: string, isComma: boolean): string {
+	const m = GROUPED_INT.exec(val);
+	if (m && m[1] !== (isComma ? "," : ".")) {
+		const rest = val.slice(m[0].length);
+		if (!(rest[0] === m[1] && /\d/.test(rest[1] ?? ""))) {
+			const int = m[0].replaceAll(m[1], "");
+			return int + (isComma ? rest.replace(",", ".") : rest);
+		}
+	}
+	return isComma ? val.replace(",", ".") : val;
 }
 
-const dateFormatCache = new Map<string, DateFormatIndices>();
-
-function getDateFormatIndices(format: string): DateFormatIndices {
-	let cached = dateFormatCache.get(format);
-	if (cached) return cached;
-	cached = {
-		yIdx: format.indexOf("YYYY"),
-		moIdx: format.indexOf("MM"),
-		dIdx: format.indexOf("DD"),
-		hIdx: format.indexOf("HH"),
-		miIdx: format.indexOf("mm"),
-		sIdx: format.indexOf("ss"),
-	};
-	dateFormatCache.set(format, cached);
-	return cached;
+/** Lenient: a unit after the number ("12.5 V", "8 %") is dropped. */
+export function parseNumber(val: string, isComma: boolean): number {
+	// Fast path for the plain numbers nearly every cell holds.
+	if (!isComma || !val.includes(".")) {
+		const n = Number(isComma ? val.replace(",", ".") : val);
+		if (n && Number.isFinite(n)) return n;
+	}
+	const n = parseFloat(normalizeNumber(val, isComma));
+	return Number.isFinite(n) ? n : NaN;
 }
+
+const PLAIN_NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?\s*%?$/i;
+
+/** Whether the whole text is one number, unlike {@link parseNumber}. */
+export const isNumberText = (val: string, isComma: boolean) =>
+	PLAIN_NUMBER.test(normalizeNumber(val, isComma));
+
+type DateField = "Y" | "M" | "D" | "h" | "m" | "s";
+
+interface DatePlan {
+	fields: { field: DateField; start: number; width: number }[];
+	/** No separators ("YYYYMMDD"): fields are read by position. */
+	compact: boolean;
+}
+
+const FIELD_OF: Record<string, DateField> = {
+	Y: "Y",
+	y: "Y",
+	M: "M",
+	D: "D",
+	d: "D",
+	H: "h",
+	h: "h",
+	m: "m",
+	s: "s",
+};
+
+const datePlanCache = new Map<string, DatePlan | null>();
+
+/** Null for month names ("MMM"), which only the Date constructor reads. */
+function getDatePlan(format: string): DatePlan | null {
+	let plan = datePlanCache.get(format);
+	if (plan !== undefined) return plan;
+	const fields = Array.from(
+		format.matchAll(/[Yy]+|M+|[Dd]+|[Hh]+|m+|s+/g),
+		(m) => ({
+			field: FIELD_OF[m[0][0]],
+			start: m.index,
+			width: m[0].length,
+		}),
+	);
+	plan = format.includes("MMM")
+		? null
+		: {
+				fields,
+				compact: fields.some(
+					(f, i) => i > 0 && fields[i - 1].start + fields[i - 1].width === f.start,
+				),
+			};
+	datePlanCache.set(format, plan);
+	return plan;
+}
+
+const isDigit = (c: number) => c >= 48 && c <= 57;
 
 // Dates are wall-clock local time, as the axes and tooltips display them:
 // every format-driven parse and every date-only string ("2024-03-05", which
@@ -68,43 +122,63 @@ export function parseDate(val: string, format?: string): number {
 		return d.getTime() / 1000;
 	}
 
-	const idx = getDateFormatIndices(format);
+	const plan = getDatePlan(format);
+	if (!plan) return new Date(val).getTime() / 1000;
+
 	let year = 1970;
-	let month = 0;
+	let month = 1;
 	let day = 1;
 	let hour = 0;
 	let min = 0;
 	let sec = 0;
+	let ms = 0;
+	let pos = 0;
 
-	if (idx.yIdx !== -1)
-		year = parseInt(val.substring(idx.yIdx, idx.yIdx + 4), 10);
-	if (idx.moIdx !== -1)
-		month = parseInt(val.substring(idx.moIdx, idx.moIdx + 2), 10) - 1;
-	if (idx.dIdx !== -1) day = parseInt(val.substring(idx.dIdx, idx.dIdx + 2), 10);
-	if (idx.hIdx !== -1)
-		hour = parseInt(val.substring(idx.hIdx, idx.hIdx + 2), 10);
-	if (idx.miIdx !== -1)
-		min = parseInt(val.substring(idx.miIdx, idx.miIdx + 2), 10);
-	if (idx.sIdx !== -1) sec = parseInt(val.substring(idx.sIdx, idx.sIdx + 2), 10);
-
-	// Match the previous local-time semantics (new Date(y, m, d, h, mi, s)) while
-	// skipping the per-row Date allocation. Falls back to Date parsing if the
-	// computed fields are out of range (e.g. malformed value).
-	if (
-		Number.isFinite(year) &&
-		Number.isFinite(month) &&
-		Number.isFinite(day) &&
-		Number.isFinite(hour) &&
-		Number.isFinite(min) &&
-		Number.isFinite(sec)
-	) {
-		dateScratch.setFullYear(year, month, day);
-		dateScratch.setHours(hour, min, sec, 0);
-		return dateScratch.getTime() / 1000;
+	// Fields are the value's digit runs in the format's order, so "5.3.2024"
+	// reads like "05.03.2024".
+	for (const { field, start, width } of plan.fields) {
+		if (plan.compact) pos = start;
+		else while (pos < val.length && !isDigit(val.charCodeAt(pos))) pos++;
+		const from = pos;
+		const to = plan.compact ? start + width : val.length;
+		let n = 0;
+		while (pos < to && isDigit(val.charCodeAt(pos))) {
+			n = n * 10 + val.charCodeAt(pos++) - 48;
+		}
+		if (pos === from) {
+			// A missing time is midnight; without its date a value means nothing.
+			if (field === "h" || field === "m" || field === "s") break;
+			return /^\d{4}-/.test(val) ? parseDate(val) : NaN;
+		}
+		if (field === "Y") {
+			year = pos - from > 2 ? n : n + (n < 70 ? 2000 : 1900);
+		} else if (field === "M") month = n;
+		else if (field === "D") day = n;
+		else if (field === "h") hour = n;
+		else if (field === "m") min = n;
+		else {
+			sec = n;
+			const c = val.charCodeAt(pos);
+			if ((c === 46 || c === 44) && isDigit(val.charCodeAt(pos + 1))) {
+				const fraction = pos++;
+				while (isDigit(val.charCodeAt(pos))) pos++;
+				ms = Math.round(Number(`0.${val.slice(fraction + 1, pos)}`) * 1000);
+			}
+		}
 	}
 
-	const d = new Date(val);
-	return d.getTime() / 1000;
+	if ((val.charCodeAt(val.length - 1) | 32) === 109) {
+		const half = val.charCodeAt(val.length - 2) | 32;
+		if (half === 112 && hour < 12) hour += 12;
+		else if (half === 97 && hour === 12) hour = 0;
+	}
+
+	if (month < 1 || month > 12 || hour > 24 || min > 59 || sec > 60) return NaN;
+	dateScratch.setFullYear(year, month - 1, day);
+	// Day 31 of a shorter month rolls over instead of failing.
+	if (dateScratch.getDate() !== day) return NaN;
+	dateScratch.setHours(hour, min, sec, ms);
+	return dateScratch.getTime() / 1000;
 }
 
 const dateScratch = new Date();
