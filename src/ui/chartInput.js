@@ -2,13 +2,13 @@
 // the plot moves all axes, on an axis only that one.
 
 import { cropRange, panRange, zoomRange } from "../chart/ranges.js";
-import { graphStore } from "../store/graphStore";
+import { graphStore } from "../store/graphStore.js";
 import {
 	hasKey,
 	isEditableTarget,
 	overlayOwnsKeyboard,
 	SHORTCUTS,
-} from "../utils/shortcuts";
+} from "../utils/shortcuts.js";
 import { el } from "./dom.js";
 import { fitAll, fitStacked } from "./fits.js";
 import { insideAxes, plot, plotLayout, pointIn, shareOf } from "./plot.js";
@@ -246,7 +246,7 @@ function showDragMode({ ctrlKey, metaKey, shiftKey }) {
 // ── Keyboard ──────────────────────────────────────────
 
 /** Bindings that act once per press.
- * @type {readonly [shortcut: import("../utils/shortcuts").Shortcut, run: () => void][]} */
+ * @type {readonly [shortcut: import("../utils/shortcuts.js").Shortcut, run: () => void][]} */
 const COMMANDS = [
 	[SHORTCUTS.fitAll, () => fitAll()],
 	[SHORTCUTS.stackedFit, fitStacked],

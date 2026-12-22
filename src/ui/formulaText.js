@@ -6,9 +6,9 @@ import {
 	displayName,
 	FUNCTION_BY_NAME,
 	FUNCTIONS,
-} from "../utils/formulaFunctions";
+} from "../utils/formulaFunctions.js";
 
-/** @import { FormulaFunctionMeta } from "../utils/formulaFunctions" */
+/** @import { FormulaFunctionMeta } from "../utils/formulaFunctions.js" */
 
 /**
  * @typedef {object} Suggestion

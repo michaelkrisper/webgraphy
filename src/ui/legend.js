@@ -1,12 +1,12 @@
 // The key to the series on the plot. It can be dragged out of the way.
 
-import { graphStore } from "../store/graphStore";
-import { legendLineWidth } from "../utils/lineWidth";
+import { graphStore } from "../store/graphStore.js";
+import { legendLineWidth } from "../utils/lineWidth.js";
 import { el, svg } from "./dom.js";
 import { plotLayout, plotSize } from "./plot.js";
 import { view, watch } from "./view.js";
 
-/** @import { SeriesConfig } from "../services/persistence" */
+/** @import { SeriesConfig } from "../services/persistence.js" */
 /** @import { Child } from "./dom.js" */
 
 const EDGE_PX = 10;

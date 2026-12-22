@@ -12,15 +12,15 @@ import {
 	Rows3,
 	Spline,
 	Trash2,
-} from "../icons/iconData";
-import { graphStore, withHistory } from "../store/graphStore";
-import { deleteWithUndo, UNDO_HINT } from "../store/undoToast";
+} from "../icons/iconData.js";
+import { graphStore, withHistory } from "../store/graphStore.js";
+import { deleteWithUndo, UNDO_HINT } from "../store/undoToast.js";
 import {
 	firstFreeYAxisSlot,
 	ownsYAxisRow,
 	usedYAxes,
 	yAxisSlot,
-} from "../utils/yAxisSlots";
+} from "../utils/yAxisSlots.js";
 import { el, svg } from "./dom.js";
 import { icon, iconButton } from "./icon.js";
 import { OPENS_POPOVER, toggleMenu } from "./popover.js";
@@ -28,7 +28,7 @@ import { section } from "./section.js";
 import { styleButton } from "./stylePicker.js";
 import { view, watch } from "./view.js";
 
-/** @import { SeriesConfig, YAxisConfig } from "../services/persistence" */
+/** @import { SeriesConfig, YAxisConfig } from "../services/persistence.js" */
 /** @import { MenuItem } from "./popover.js" */
 
 /** Pointer travel that turns a press on the handle into a drag. */

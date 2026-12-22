@@ -1,7 +1,7 @@
 // The sidebar's left edge: drag it, or focus it and use the arrow keys, to
 // change the width; a double click or Home restores the default.
 
-import { hasKey, SHORTCUTS } from "../utils/shortcuts";
+import { hasKey, SHORTCUTS } from "../utils/shortcuts.js";
 import { el } from "./dom.js";
 import { view } from "./view.js";
 

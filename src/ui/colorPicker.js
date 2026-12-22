@@ -1,7 +1,7 @@
 // Swatches plus hex and RGB fields, the colour part of the style popover.
 
-import { COLOR_PALETTE } from "../themes";
-import { hexToRgb, lchToRgb, rgbToHex, rgbToLch } from "../utils/colors";
+import { COLOR_PALETTE } from "../themes.js";
+import { hexToRgb, lchToRgb, rgbToHex, rgbToLch } from "../utils/colors.js";
 import { el } from "./dom.js";
 
 /**

@@ -1,9 +1,9 @@
 // What pan, zoom and easing do to one axis range. Everything happens in scale
 // space (log10 on a log axis), so a gesture feels the same on every axis.
 
-import { fromScale, mapRangeInScale, toScale } from "../utils/axisScale";
+import { fromScale, mapRangeInScale, toScale } from "../utils/axisScale.js";
 
-/** @import { AxisScale } from "../utils/axisScale" */
+/** @import { AxisScale } from "../utils/axisScale.js" */
 /** @typedef {{ min: number, max: number }} Range */
 /** @typedef {Range & { id: string, scale?: AxisScale }} Axis */
 

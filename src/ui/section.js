@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight } from "../icons/iconData";
+import { ChevronDown, ChevronRight } from "../icons/iconData.js";
 import { el } from "./dom.js";
 import { icon } from "./icon.js";
 

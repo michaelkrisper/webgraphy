@@ -1,21 +1,21 @@
 // Where everything on the plot goes, worked out from the axes in use.
 
-import { yAxisTitleText } from "../utils/yAxisTitle";
+import { yAxisTitleText } from "../utils/yAxisTitle.js";
 import {
 	computeAxisOffsets,
 	measureYAxisGutter,
 	sumGutterTotals,
-} from "./axisGutters";
-import { xAxisTitle } from "./buildXAxisLayout";
+} from "./axisGutters.js";
+import { xAxisTitle } from "./buildXAxisLayout.js";
 import {
 	computeXAxisCategoryLabels,
 	computeYAxisCategoryLabels,
-} from "./categoryLabels";
-import { computeXAxesMetrics } from "./xAxisMetrics";
+} from "./categoryLabels.js";
+import { computeXAxesMetrics } from "./xAxisMetrics.js";
 
-/** @import { Dataset, SeriesConfig, XAxisConfig, YAxisConfig } from "../services/persistence" */
-/** @import { Theme } from "../themes" */
-/** @import { SceneContext } from "./frameScene" */
+/** @import { Dataset, SeriesConfig, XAxisConfig, YAxisConfig } from "../services/persistence.js" */
+/** @import { Theme } from "../themes.js" */
+/** @import { SceneContext } from "./frameScene.js" */
 
 /** @typedef {ReturnType<typeof chartLayout>} ChartLayout */
 

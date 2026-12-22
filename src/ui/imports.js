@@ -1,10 +1,14 @@
 // Everything that brings files in: the import buttons, dropping files on the
 // window, pasting cells, and files opened with the installed app.
 
-import { latestHistoryId, graphStore, withHistory } from "../store/graphStore";
-import { notify } from "../store/notificationStore";
-import { notifyUndoable } from "../store/undoToast";
-import { chooseImportFiles } from "../utils/fileAccess";
+import {
+	latestHistoryId,
+	graphStore,
+	withHistory,
+} from "../store/graphStore.js";
+import { notify } from "../store/notificationStore.js";
+import { notifyUndoable } from "../store/undoToast.js";
+import { chooseImportFiles } from "../utils/fileAccess.js";
 import {
 	defaultDelimiterFor,
 	IMPORT_ACCEPT,
@@ -12,23 +16,23 @@ import {
 	isTabularText,
 	pastedDataFile,
 	readTextHead,
-} from "../utils/importFile";
-import { buildSeriesForColumns } from "../utils/series";
-import { isEditableTarget } from "../utils/shortcuts";
+} from "../utils/importFile.js";
+import { buildSeriesForColumns } from "../utils/series.js";
+import { isEditableTarget } from "../utils/shortcuts.js";
 import {
 	closeWorkbookInWorker,
 	openWorkbookInWorker,
 	previewSheetInWorker,
 	sheetCsvInWorker,
-} from "../workers/excelClient";
+} from "../workers/excelClient.js";
 import {
 	parseDataInWorker,
 	previewJsonInWorker,
-} from "../workers/parserClient";
+} from "../workers/parserClient.js";
 import { dropHint } from "./dropHint.js";
 
-/** @import { ParsedDataset } from "../services/persistence" */
-/** @import { ImportSettings } from "../types/import" */
+/** @import { ParsedDataset } from "../services/persistence.js" */
+/** @import { ImportSettings } from "../types/import.js" */
 
 /** Columns plotted straight away; the rest of a wide file waits for a click. */
 const AUTO_PLOT_COLUMNS = 4;
@@ -108,7 +112,7 @@ async function importFile(file) {
 	if (type === "session") {
 		// Replaces the workspace instead of adding to it, and asks first.
 		try {
-			const { openSession } = await import("../services/session");
+			const { openSession } = await import("../services/session.js");
 			await openSession(file);
 		} catch (error) {
 			notifyFailure(`Could not open session "${file.name}"`, error);

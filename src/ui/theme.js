@@ -1,17 +1,17 @@
 // The colour theme: the user's choice, or else the system's light/dark
 // preference. Everything drawn by CSS reads it from custom properties.
 
-import { loadFontSet } from "../fonts";
-import { createStore } from "../store/createStore";
+import { loadFontSet } from "../fonts.js";
+import { createStore } from "../store/createStore.js";
 import {
 	THEME_COLOR_SCHEME,
 	THEME_CYCLE,
 	THEMES,
 	themeChromeColor,
-} from "../themes";
+} from "../themes.js";
 
-/** @import { FontSet } from "../fonts" */
-/** @import { Theme, ThemeName } from "../themes" */
+/** @import { FontSet } from "../fonts.js" */
+/** @import { Theme, ThemeName } from "../themes.js" */
 
 const STORAGE_KEY = "theme";
 

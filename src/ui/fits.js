@@ -2,13 +2,13 @@
 // in a slice of its own, and to bring new data into view.
 
 import { fitRange, xExtent, yExtent } from "../chart/autoScale.js";
-import { fitForNewSeries } from "../chart/newSeriesFit";
-import { graphStore } from "../store/graphStore";
+import { fitForNewSeries } from "../chart/newSeriesFit.js";
+import { graphStore } from "../store/graphStore.js";
 import { plotLayout, shareOf } from "./plot.js";
 import { acceptCommands, moveTo, targetOf } from "./viewport.js";
 
-/** @import { SeriesConfig, XAxisConfig, YAxisConfig } from "../services/persistence" */
-/** @import { Range } from "../chart/ranges" */
+/** @import { SeriesConfig, XAxisConfig, YAxisConfig } from "../services/persistence.js" */
+/** @import { Range } from "../chart/ranges.js" */
 /** @import { Kind, Ranges } from "./viewport.js" */
 
 const datasetsById = () =>

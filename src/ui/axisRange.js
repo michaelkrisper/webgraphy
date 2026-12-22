@@ -1,8 +1,8 @@
 // Typing the exact range of an axis.
 
-import { graphStore } from "../store/graphStore";
-import { formatAxisValue, validateAxisRange } from "../utils/axisRange";
-import { SHORTCUTS, shortcutHint } from "../utils/shortcuts";
+import { graphStore } from "../store/graphStore.js";
+import { formatAxisValue, validateAxisRange } from "../utils/axisRange.js";
+import { SHORTCUTS, shortcutHint } from "../utils/shortcuts.js";
 import { el } from "./dom.js";
 import { closePopover, togglePopover } from "./popover.js";
 import { moveTo, targetOf } from "./viewport.js";

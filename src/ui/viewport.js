@@ -6,20 +6,20 @@
 // which saves them and updates the rest of the page.
 
 import { approach } from "../chart/ranges.js";
-import { graphStore } from "../store/graphStore";
+import { graphStore } from "../store/graphStore.js";
 import {
 	applyKeyboardPan,
 	applyKeyboardZoom,
 	releaseNavigationKeys,
 	stepAxisTarget,
-} from "../utils/keyboard";
-import { prefersReducedMotion } from "../utils/reducedMotion";
-import { registerViewportCommands } from "../utils/viewportCommands";
-import { createZoomHistory, restoreTargets } from "../utils/zoomHistory";
+} from "../utils/keyboard.js";
+import { prefersReducedMotion } from "../utils/reducedMotion.js";
+import { registerViewportCommands } from "../utils/viewportCommands.js";
+import { createZoomHistory, restoreTargets } from "../utils/zoomHistory.js";
 import { plotLayout } from "./plot.js";
 
-/** @import { Range } from "../chart/ranges" */
-/** @import { AxisStep } from "../utils/keyboard" */
+/** @import { Range } from "../chart/ranges.js" */
+/** @import { AxisStep } from "../utils/keyboard.js" */
 /** @typedef {"x" | "y"} Kind */
 /** @typedef {Record<string, Range>} Ranges by axis id */
 /** @typedef {Record<Kind, Ranges>} View */

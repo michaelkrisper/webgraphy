@@ -4,11 +4,11 @@ import {
 	formatShortcutKeys,
 	SHORTCUT_GROUPS,
 	SHORTCUTS,
-} from "../utils/shortcuts";
+} from "../utils/shortcuts.js";
 import { el } from "./dom.js";
 
 /** @import { Child } from "./dom.js" */
-/** @import { Shortcut } from "../utils/shortcuts" */
+/** @import { Shortcut } from "../utils/shortcuts.js" */
 
 /**
  * A binding as keys, e.g. Ctrl + Z or ← / →.

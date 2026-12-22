@@ -1,5 +1,5 @@
-import { X } from "../icons/iconData";
-import { SHORTCUTS, shortcutHint } from "../utils/shortcuts";
+import { X } from "../icons/iconData.js";
+import { SHORTCUTS, shortcutHint } from "../utils/shortcuts.js";
 import { el } from "./dom.js";
 import { icon } from "./icon.js";
 import { toaster } from "./toaster.js";

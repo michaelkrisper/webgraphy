@@ -1,8 +1,12 @@
 // The line that follows the pointer, with the values nearest to it.
 
-import { copySnap, drawCanvas, shouldCopyTooltip } from "../chart/crosshair";
-import { graphStore } from "../store/graphStore";
-import { decimalSeparator, formatReading } from "../utils/displayFormat";
+import {
+	copySnap,
+	drawCanvas,
+	shouldCopyTooltip,
+} from "../chart/crosshair/index.js";
+import { graphStore } from "../store/graphStore.js";
+import { decimalSeparator, formatReading } from "../utils/displayFormat.js";
 import { el, patch } from "./dom.js";
 import { overlayCanvas } from "./overlayCanvas.js";
 import { plot, plotLayout, pointIn } from "./plot.js";
@@ -12,7 +16,7 @@ import { currentTheme, themeStore } from "./theme.js";
 import { watch } from "./view.js";
 import { onFrame } from "./viewport.js";
 
-/** @import { SnapItem, SnapResult } from "../chart/crosshair" */
+/** @import { SnapItem, SnapResult } from "../chart/crosshair/index.js" */
 /** @import { Point } from "./plot.js" */
 
 /** Where the pointer is while it is over the plot. @type {Point | null} */

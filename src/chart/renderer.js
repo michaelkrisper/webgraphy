@@ -2,14 +2,14 @@
 // and tells it what to draw. All decimation, scene building and WebGL work
 // happens there.
 
-import { notify } from "../store/notificationStore";
-import { displayLocale } from "../utils/displayFormat";
-import { logger } from "../utils/logger";
+import { notify } from "../store/notificationStore.js";
+import { displayLocale } from "../utils/displayFormat.js";
+import { logger } from "../utils/logger.js";
 
-/** @import { RenderWorkerRequest, RenderWorkerResponse, WorkerSeriesMsg } from "../workers/render.worker" */
-/** @import { SceneContext } from "./frameScene" */
-/** @import { RenderFailureListener } from "./renderFailure" */
-/** @import { RenderAxis, RendererSeriesInput } from "./rendererCore" */
+/** @import { RenderWorkerRequest, RenderWorkerResponse, WorkerSeriesMsg } from "../workers/render.worker.js" */
+/** @import { SceneContext } from "./frameScene.js" */
+/** @import { RenderFailureListener } from "./renderFailure.js" */
+/** @import { RenderAxis, RendererSeriesInput } from "./rendererCore.js" */
 
 // A number per column array, so the worker can tell which one is meant.
 /** @type {WeakMap<Float32Array, number>} */
@@ -29,7 +29,7 @@ function columnId(data) {
  */
 export function createRenderer(canvas, onFailure) {
 	const worker = new Worker(
-		new URL("../workers/render.worker.ts", import.meta.url),
+		new URL("../workers/render.worker.js", import.meta.url),
 		{ type: "module" },
 	);
 	let crashed = false;

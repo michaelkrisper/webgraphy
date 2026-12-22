@@ -1,13 +1,13 @@
 // The page: puts its parts together, loads the saved workspace and listens
 // for the keys that are not the chart's.
 
-import { graphStore } from "../store/graphStore";
+import { graphStore } from "../store/graphStore.js";
 import {
 	hasKey,
 	isEditableTarget,
 	overlayOwnsKeyboard,
 	SHORTCUTS,
-} from "../utils/shortcuts";
+} from "../utils/shortcuts.js";
 import { openShortcuts } from "./dialogs.js";
 import { el } from "./dom.js";
 import { saveSession } from "./exports.js";

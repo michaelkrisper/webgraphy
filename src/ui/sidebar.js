@@ -20,12 +20,12 @@ import {
 	Table,
 	Terminal,
 	UnicornHead,
-} from "../icons/iconData";
-import { graphStore, withHistory } from "../store/graphStore";
-import { THEME_CYCLE } from "../themes";
-import { DEFAULT_X_AXIS_ID } from "../utils/axisCalculations";
-import { SHORTCUTS, shortcutHint } from "../utils/shortcuts";
-import { releaseVersion } from "../utils/version";
+} from "../icons/iconData.js";
+import { graphStore, withHistory } from "../store/graphStore.js";
+import { THEME_CYCLE } from "../themes.js";
+import { DEFAULT_X_AXIS_ID } from "../utils/axisCalculations.js";
+import { SHORTCUTS, shortcutHint } from "../utils/shortcuts.js";
+import { releaseVersion } from "../utils/version.js";
 import { dataSources } from "./dataSources.js";
 import {
 	openDataTable,
@@ -48,8 +48,8 @@ import {
 import { chooseTheme, themeStore } from "./theme.js";
 import { view, watch } from "./view.js";
 
-/** @import { IconData } from "../icons/iconData" */
-/** @import { ThemeName } from "../themes" */
+/** @import { IconData } from "../icons/iconData.js" */
+/** @import { ThemeName } from "../themes.js" */
 
 /** @type {Record<ThemeName, readonly [label: string, icon: IconData]>} */
 const THEME_CHOICES = {

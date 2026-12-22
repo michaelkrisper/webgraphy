@@ -1,6 +1,6 @@
 /*
  * Light + dark: IBM Plex Sans (UI) + IBM Plex Mono (values). The default
- * themes' set, precached by the service worker (pwaWorkbox.ts).
+ * themes' set, precached by the service worker (pwaWorkbox.js).
  *
  * The fonts-*.css files restate @fontsource's latin @font-face rules with only
  * the woff2 source: its own CSS adds a .woff fallback that no supported

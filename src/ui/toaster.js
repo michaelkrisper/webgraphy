@@ -1,12 +1,12 @@
 // The stack of messages in the bottom right corner; `notify` fills it.
 
-import { X } from "../icons/iconData";
-import { notificationStore } from "../store/notificationStore";
+import { X } from "../icons/iconData.js";
+import { notificationStore } from "../store/notificationStore.js";
 import { el, own } from "./dom.js";
 import { icon } from "./icon.js";
 import { view, watch } from "./view.js";
 
-/** @import { Notification } from "../store/notificationStore" */
+/** @import { Notification } from "../store/notificationStore.js" */
 
 const { dismiss, pause, resume } = notificationStore.getState();
 
