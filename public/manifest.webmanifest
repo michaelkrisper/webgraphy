@@ -1,0 +1,61 @@
+{
+	"name": "WebGraphy",
+	"short_name": "WebGraphy",
+	"description": "Professional high-performance data visualization tool using WebGL.",
+	"start_url": "./",
+	"display": "standalone",
+	"background_color": "#ffffff",
+	"theme_color": "#ffffff",
+	"lang": "en",
+	"scope": "./",
+	"id": "./",
+	"icons": [
+		{
+			"src": "pwa-192x192.png",
+			"sizes": "192x192",
+			"type": "image/png",
+			"purpose": "any"
+		},
+		{
+			"src": "pwa-512x512.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "any"
+		},
+		{
+			"src": "pwa-maskable-512x512.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "maskable"
+		}
+	],
+	"screenshots": [
+		{
+			"src": "screenshot-wide.png",
+			"sizes": "1280x800",
+			"type": "image/png",
+			"form_factor": "wide",
+			"label": "Multiple series on independent axes"
+		}
+	],
+	"launch_handler": {
+		"client_mode": "focus-existing"
+	},
+	"file_handlers": [
+		{
+			"action": "./",
+			"accept": {
+				"text/csv": [".csv"],
+				"text/tab-separated-values": [".tsv"],
+				"text/plain": [".txt"],
+				"application/json": [".json"],
+				"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [
+					".xlsx"
+				],
+				"application/vnd.ms-excel": [".xls"],
+				"application/vnd.oasis.opendocument.spreadsheet": [".ods"],
+				"application/x-webgraphy": [".webgraphy"]
+			}
+		}
+	]
+}

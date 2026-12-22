@@ -1,7 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { matchesGlob } from "node:path";
 import { describe, expect, it } from "vitest";
-import { workbox } from "./pwaWorkbox.ts";
+import { cachePolicy } from "./pwa.ts";
 
 // Pins what the service worker precaches against the file names the build
 // emits, so a config change cannot silently put every theme's fonts (or the
@@ -13,16 +12,6 @@ const DEFAULT_SET = "plex";
 /** An emitted asset path, with a Vite-style content hash. */
 const asset = (name: string) =>
 	`assets/${name.replace(/(\.[a-z0-9]+)$/, "-Ab_C-d9Z$1")}`;
-
-/** What generateSW precaches: globbed from dist/ minus the ignores. */
-const precached = (file: string) =>
-	workbox.globPatterns.some((g) => matchesGlob(file, g)) &&
-	!workbox.globIgnores.some((g) => matchesGlob(file, g));
-
-const runtimeRoute = (file: string) =>
-	workbox.runtimeCaching.find((r) =>
-		r.urlPattern.test(`https://example.test/${file}`),
-	);
 
 const fontsTs = readFileSync("src/fonts.ts", "utf8");
 
@@ -50,32 +39,16 @@ describe("service worker precache", () => {
 
 	it("precaches the app shell and the default themes' fonts", () => {
 		for (const f of ["index.html", asset("index.js"), asset("index.css")])
-			expect(precached(f), f).toBe(true);
+			expect(cachePolicy(f), f).toBe("precache");
 		const plex = fontSets.find((s) => s.set === DEFAULT_SET);
 		for (const f of [plex?.file, ...(plex?.woff2 ?? [])])
-			expect(precached(asset(f ?? "")), f).toBe(true);
+			expect(cachePolicy(asset(f ?? "")), f).toBe("precache");
 	});
 
-	it("leaves the other themes' fonts to a CacheFirst runtime cache", () => {
+	it("keeps the other themes' fonts from their first use on", () => {
 		const files = otherSets.flatMap((s) => [s.file, ...s.woff2]);
 		expect(files.length).toBeGreaterThan(0);
-		for (const f of files) {
-			expect(precached(asset(f)), f).toBe(false);
-			const route = runtimeRoute(asset(f));
-			expect(route?.handler, f).toBe("CacheFirst");
-			expect(route?.options.cacheName, f).toBe("webgraphy-theme-fonts");
-		}
-		const { expiration } = runtimeRoute(asset(files[0]))?.options ?? {};
-		// Room for a deploy's worth of replaced files, which then expire.
-		expect(expiration?.maxEntries).toBeGreaterThanOrEqual(2 * files.length);
-		expect(expiration?.maxAgeSeconds).toBeGreaterThan(0);
-	});
-
-	it("gives every runtime cache its own name", () => {
-		const names = workbox.runtimeCaching.map((r) => r.options.cacheName);
-		expect(new Set(names).size).toBe(names.length);
-		// Prefixed since the app shared an origin with other apps.
-		for (const n of names) expect(n).toMatch(/^webgraphy-/);
+		for (const f of files) expect(cachePolicy(asset(f)), f).toBe("on-use");
 	});
 
 	it("ships woff2 only", () => {
@@ -87,7 +60,9 @@ describe("service worker precache", () => {
 			expect(s.css.match(/url\(/g)?.length, s.file).toBe(s.woff2.length);
 			expect(s.css.match(/format\("woff2"\)/g)?.length, s.file).toBe(faces);
 		}
-		expect(precached(asset("ibm-plex-sans-latin-400-normal.woff"))).toBe(false);
+		expect(cachePolicy(asset("ibm-plex-sans-latin-400-normal.woff"))).toBe(
+			"never",
+		);
 	});
 
 	it("embeds in exports only the font files the themes load", () => {
@@ -103,10 +78,11 @@ describe("service worker precache", () => {
 	});
 
 	it("keeps the Excel worker out of the precache", () => {
-		const worker = asset("excel.worker.js");
-		expect(precached(worker)).toBe(false);
-		expect(runtimeRoute(worker)?.options.cacheName).toBe(
-			"webgraphy-excel-worker",
-		);
+		expect(cachePolicy(asset("excel.worker.js"))).toBe("on-use");
+	});
+
+	it("skips itself and what only the install dialog reads", () => {
+		for (const f of ["sw.js", "pwa-maskable-512x512.png", "screenshot-wide.png"])
+			expect(cachePolicy(f), f).toBe("never");
 	});
 });
