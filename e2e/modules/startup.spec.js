@@ -170,9 +170,9 @@ test("follows the wish for less motion", async ({ page }) => {
 			const { prefersReducedMotion } = await import("/src/utils/reducedMotion.js");
 			return prefersReducedMotion();
 		});
-	expect(await reduced()).toBe(false);
+	await expect.poll(reduced).toBe(false);
 	await page.emulateMedia({ reducedMotion: "reduce" });
-	expect(await reduced()).toBe(true);
+	await expect.poll(reduced).toBe(true);
 	await page.reload();
 	expect(await reduced()).toBe(true);
 });
