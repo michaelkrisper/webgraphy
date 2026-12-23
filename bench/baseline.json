@@ -1,6 +1,4 @@
 {
-	"decimate 10k": 0.1471,
-	"decimate 1M": 15,
 	"decimate 1M by x": 9.489,
 	"decimate 1% of 1M by x": 0.1554,
 	"decimate 1M by log x": 7.892,

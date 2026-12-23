@@ -177,17 +177,15 @@ export function axisTitle(axis, { plotted }, series) {
  * @param {ChartLayout} layout
  * @param {readonly SeriesConfig[]} series
  * @param {Theme} theme
- * @param {{ dpr: number, pixelWidth: number, pixelHeight: number }} pixels
  * @returns {SceneContext}
  */
-export function sceneContext(layout, series, theme, pixels) {
+export function sceneContext(layout, series, theme) {
 	const { width, height, padding, plotted, xRows, yStrips } = layout;
 	const color = theme.labelColor;
 	return {
 		width,
 		height,
 		padding,
-		...pixels,
 		theme,
 		xAxes: layout.xAxes.map((axis) => {
 			const { id, xMode, showGrid } = axis;

@@ -13,6 +13,7 @@ import {
 } from "../utils/axisCalculations.js";
 import { getAxisById } from "../utils/axisId.js";
 import { axisFraction } from "../utils/axisScale.js";
+import { fitText } from "../utils/measureText.js";
 import {
 	generateSecondaryLabels,
 	generateTimeTicks,
@@ -67,9 +68,6 @@ import {
  * @property {number} width
  * @property {number} height
  * @property {{ top: number, right: number, bottom: number, left: number }} padding
- * @property {number} dpr
- * @property {number} pixelWidth
- * @property {number} pixelHeight
  * @property {Theme} theme
  * @property {SceneXAxis[]} xAxes
  * @property {SceneYAxis[]} yAxes
@@ -243,6 +241,18 @@ export function buildScene(context, xRanges, yRanges, measure) {
 			turn: 0,
 			...more,
 		});
+	/** The title as far as it fits. @param {TextPart[]} parts @param {number} room */
+	const fitTitle = (parts, room) => {
+		/** @type {TextPart[]} */
+		const fitting = [];
+		for (const part of parts) {
+			const text = fitText(part.text, room, measure, TITLE_TEXT_PX, true);
+			if (text) fitting.push({ ...part, text });
+			if (text !== part.text) break;
+			room -= measure(text, TITLE_TEXT_PX, true);
+		}
+		return fitting;
+	};
 	const color = theme.labelColor;
 
 	/**
@@ -266,7 +276,7 @@ export function buildScene(context, xRanges, yRanges, measure) {
 		axes.points.push(left, y, right + TIP_PX, y);
 		pointRight(tips, right + TIP_PX, y);
 		write(
-			[axis.title],
+			fitTitle([axis.title], right - left),
 			TITLE_TEXT_PX,
 			(left + right) / 2,
 			y + row.titleY,
@@ -330,7 +340,7 @@ export function buildScene(context, xRanges, yRanges, measure) {
 		axes.points.push(x, bottom, x, top - TIP_PX);
 		pointUp(tips, x, top - TIP_PX);
 		write(
-			axis.title,
+			fitTitle(axis.title, bottom - top),
 			TITLE_TEXT_PX,
 			x + out * (strip.width - 7.5),
 			(top + bottom) / 2,

@@ -11,8 +11,8 @@ import { buildScene } from "../chart/scene.js";
 import { setDisplayLocale } from "../utils/displayFormat.js";
 import { textMeasure } from "../utils/measureText.js";
 
-/** @import { RenderFailure, RenderSeries } from "../chart/glRenderer.js" */
-/** @import { AxisRange, SceneContext } from "../chart/scene.js" */
+/** @import { CanvasScene, RenderFailure, RenderSeries } from "../chart/glRenderer.js" */
+/** @import { AxisRange } from "../chart/scene.js" */
 
 /**
  * @typedef {object} Frame
@@ -31,7 +31,7 @@ import { textMeasure } from "../utils/measureText.js";
 /**
  * @typedef {(
  *   | { type: "init", canvas: OffscreenCanvas, locale: string }
- *   | { type: "scene", context: SceneContext }
+ *   | { type: "scene", context: CanvasScene }
  *   | { type: "series", series: SentSeries[], columns: Map<number, Float32Array> }
  *   | { type: "frame", frame: Frame }
  *   | { type: "simulateContextLoss", restore: boolean }
@@ -46,7 +46,7 @@ let renderer = null;
 const columns = new Map();
 /** @type {RenderSeries[]} */
 let series = [];
-/** @type {SceneContext | undefined} */
+/** @type {CanvasScene | undefined} */
 let context;
 /** @type {Frame | undefined} */
 let frame;

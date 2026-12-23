@@ -65,9 +65,9 @@ const renderer = createRenderer(canvas, explainFailure);
 
 function updateScene() {
 	const { dpr, pixelWidth, pixelHeight } = plotSize.getState();
-	const pixels = { dpr, pixelWidth, pixelHeight };
 	const { series } = graphStore.getState();
-	renderer.setScene(sceneContext(plotLayout(), series, currentTheme(), pixels));
+	const scene = sceneContext(plotLayout(), series, currentTheme());
+	renderer.setScene({ ...scene, dpr, pixelWidth, pixelHeight });
 	requestFrame();
 }
 

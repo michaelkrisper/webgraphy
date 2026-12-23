@@ -10,7 +10,7 @@ import {
 	findFirstGE,
 	findLastLE,
 } from "../src/utils/binarySearch.js";
-import { decimate, m4Float32 } from "../src/utils/decimation.js";
+import { decimate } from "../src/utils/decimation.js";
 import { compileFormula } from "../src/utils/formula.js";
 
 const MILLION = 1_000_000;
@@ -33,12 +33,9 @@ function makeSeries(n) {
 	};
 }
 
-const small = makeSeries(10_000);
 const { x, y } = makeSeries(MILLION);
 // A gap of 25 samples every 1000.
 const gappy = y.map((v, i) => (i % 1000 < 25 ? NaN : v));
-
-const out = { x: new Float32Array(16384), y: new Float32Array(16384) };
 
 const ALL = [0, MILLION];
 const gaps = findRuns(x, gappy);
@@ -101,8 +98,6 @@ const everywhere = (fn) => () => {
 
 /** @type {Record<string, () => void>} */
 export const benchmarks = {
-	"decimate 10k": () => m4Float32(small.x, small.y, 512, out),
-	"decimate 1M": () => m4Float32(x, y, 2048, out),
 	"decimate 1M by x": () =>
 		decimate(x, y, ALL, 0, -Infinity, Infinity, MILLION / 2048, false),
 	"decimate 1% of 1M by x": () =>

@@ -3,15 +3,15 @@ import { describe, it } from "node:test";
 import { near } from "../../__tests__/assertions.js";
 
 import {
-	estimateTextWidth,
-	fitText,
 	LEGEND,
 	layoutDecorations,
-	legendEntries,
 	measureLegend,
 	measureLegendRows,
 	TITLE,
 } from "../exportLayout.js";
+
+const estimate = (text, size, bold) =>
+	text.length * size * (bold ? 0.62 : 0.58);
 
 const rectsIntersect = (a, b) =>
 	b !== undefined &&
@@ -91,61 +91,9 @@ const contains = (outer, inner) =>
 	inner.x + inner.width <= outer.x + outer.width &&
 	inner.y + inner.height <= outer.y + outer.height;
 
-describe("legendEntries", () => {
-	it("lists only drawn series, in order, with their styles", () => {
-		const result = legendEntries([
-			series({
-				id: "a",
-				name: "Alpha",
-				lineStyle: "dashed",
-				pointStyle: "circle",
-			}),
-			series({ id: "hidden", hidden: true }),
-			series({ id: "nothing", lineStyle: "none", pointStyle: "none" }),
-			series({
-				id: "pts",
-				lineStyle: "none",
-				pointStyle: "cross",
-				pointColor: "#f00",
-			}),
-		]);
-		assert.partialDeepStrictEqual(result, [
-			{
-				id: "a",
-				name: "Alpha",
-				lineColor: "#000",
-				lineStyle: "dashed",
-				pointColor: "#000",
-				pointStyle: "circle",
-			},
-			{
-				id: "pts",
-				name: "pts",
-				lineColor: "#000",
-				lineStyle: "none",
-				pointColor: "#f00",
-				pointStyle: "cross",
-			},
-		]);
-	});
-});
-
-describe("fitText", () => {
-	const mono = (t, px) => t.length * px;
-	it("keeps text that fits", () => {
-		assert.equal(fitText("abc", 30, mono, 10), "abc");
-	});
-	it("shortens with an ellipsis", () => {
-		assert.equal(fitText("abcdefgh", 50, mono, 10), "abcd…");
-	});
-	it("returns nothing when not even one character fits", () => {
-		assert.equal(fitText("abc", 5, mono, 10), "");
-	});
-});
-
 describe("measureLegend", () => {
 	it("stacks entries in one column while they fit", () => {
-		const b = measureLegend(entries(3), 500, estimateTextWidth);
+		const b = measureLegend(entries(3), 500, estimate);
 		assert.deepEqual([b.rows, b.columns], [3, 1]);
 		assert.equal(b.height, 3 * LEGEND.rowHeight + 2 * LEGEND.padY);
 		assert.equal(b.width, b.columnWidth);
@@ -155,7 +103,7 @@ describe("measureLegend", () => {
 		const b = measureLegend(
 			entries(10),
 			4 * LEGEND.rowHeight + 2 * LEGEND.padY,
-			estimateTextWidth,
+			estimate,
 		);
 		assert.deepEqual([b.rows, b.columns], [4, 3]);
 		assert.equal(b.width, 3 * b.columnWidth);
@@ -165,12 +113,10 @@ describe("measureLegend", () => {
 		const b = measureLegend(
 			[series({ id: "x", name: "y".repeat(200) })],
 			500,
-			estimateTextWidth,
+			estimate,
 		);
 		assert.equal(b.items[0].label.endsWith("…"), true);
-		assert.ok(
-			estimateTextWidth(b.items[0].label, LEGEND.fontPx) <= LEGEND.maxLabelWidth,
-		);
+		assert.ok(estimate(b.items[0].label, LEGEND.fontPx) <= LEGEND.maxLabelWidth);
 	});
 });
 
@@ -183,13 +129,14 @@ describe("layoutDecorations", () => {
 			height: H,
 			padding: basePadding,
 			rightAxesWidth: AXES.right,
-			entries: [],
+			series: [],
 			legendPosition: null,
+			measure: estimate,
 			...o,
 		});
 
 	it("reserves nothing without title or legend", () => {
-		const d = run({ entries: entries(3) });
+		const d = run({ series: entries(3) });
 		assert.deepEqual(d.reserve, { top: 0, right: 0 });
 		assert.deepEqual(d.padding, basePadding);
 		assert.equal(d.legend, undefined);
@@ -218,7 +165,7 @@ describe("layoutDecorations", () => {
 
 	for (const pos of ["top-right", "top-left", "bottom-right", "bottom-left"])
 		it(`places a ${pos} legend inside the plot area`, () => {
-			const d = run({ entries: entries(3), legendPosition: pos, title: "T" });
+			const d = run({ series: entries(3), legendPosition: pos, title: "T" });
 			assert.equal(d.legend?.placement, pos);
 			assert.equal(d.reserve.right, 0);
 			const { plot, ...axes } = axisRegions(W, H, d.padding);
@@ -235,7 +182,7 @@ describe("layoutDecorations", () => {
 
 	it("reserves a column right of the right axes for an outside legend", () => {
 		const d = run({
-			entries: entries(4),
+			series: entries(4),
 			legendPosition: "outside-right",
 			title: "T",
 		});
@@ -251,13 +198,13 @@ describe("layoutDecorations", () => {
 
 	it("auto keeps a small legend top-right, as on screen", () => {
 		assert.equal(
-			run({ entries: entries(3), legendPosition: "auto" }).legend?.placement,
+			run({ series: entries(3), legendPosition: "auto" }).legend?.placement,
 			"top-right",
 		);
 	});
 
 	it("auto moves a legend that would bury the data outside", () => {
-		const d = run({ entries: entries(40), legendPosition: "auto" });
+		const d = run({ series: entries(40), legendPosition: "auto" });
 		assert.equal(d.legend?.placement, "outside-right");
 		assert.ok(d.legend?.block.columns > 1);
 		expectClear(d.legend?.box, axisRegions(W, H, d.padding));
@@ -267,7 +214,7 @@ describe("layoutDecorations", () => {
 		it(`moves a ${pos} legend that does not fit into a band above the plot`, () => {
 			const width = 420;
 			const d = run({
-				entries: entries(5, "A very long series name that goes on"),
+				series: entries(5, "A very long series name that goes on"),
 				legendPosition: pos,
 				width,
 				title: "Narrow figure",
@@ -285,7 +232,7 @@ describe("layoutDecorations", () => {
 		});
 
 	it("flows a top band legend in rows", () => {
-		const b = measureLegendRows(entries(5), 250, estimateTextWidth);
+		const b = measureLegendRows(entries(5), 250, estimate);
 		assert.equal(b.flow, "row");
 		assert.equal(b.columns, Math.floor(250 / b.columnWidth));
 		assert.equal(b.rows, Math.ceil(5 / b.columns));
@@ -294,7 +241,7 @@ describe("layoutDecorations", () => {
 
 	it("puts a top band at the image top when there is no title", () => {
 		const d = run({
-			entries: entries(5, "A very long series name that goes on"),
+			series: entries(5, "A very long series name that goes on"),
 			legendPosition: "top-right",
 			width: 420,
 		});
@@ -304,6 +251,10 @@ describe("layoutDecorations", () => {
 	});
 
 	it("shows no legend when no series is drawn", () => {
-		assert.equal(run({ entries: [], legendPosition: "auto" }).legend, undefined);
+		const none = [
+			series({ id: "a", hidden: true }),
+			series({ id: "b", lineStyle: "none", pointStyle: "none" }),
+		];
+		assert.equal(run({ series: none, legendPosition: "auto" }).legend, undefined);
 	});
 });

@@ -6,8 +6,7 @@ import { displayLocale } from "../utils/displayFormat.js";
 import { logger } from "../utils/logger.js";
 
 /** @import { Frame, RenderRequest } from "../workers/render.worker.js" */
-/** @import { RenderFailure, RenderSeries } from "./glRenderer.js" */
-/** @import { SceneContext } from "./scene.js" */
+/** @import { CanvasScene, RenderFailure, RenderSeries } from "./glRenderer.js" */
 
 // A number per column, so the worker can tell which one is meant.
 /** @type {WeakMap<Float32Array, number>} */
@@ -53,7 +52,7 @@ export function createRenderer(canvas, onFailure) {
 	let sent = new Set();
 
 	return {
-		/** @param {SceneContext} context */
+		/** @param {CanvasScene} context */
 		setScene: (context) => send({ type: "scene", context }),
 
 		/** @param {readonly RenderSeries[]} series */

@@ -57,6 +57,11 @@ import { LABEL_SHADERS, LINE_SHADERS, SHAPE_SHADERS } from "./shaders.js";
 
 /** @typedef {{ x: Float32Array, y: Float32Array, runs: Runs }} Samples */
 
+/**
+ * The scene and the size of the canvas in device pixels.
+ * @typedef {SceneContext & { dpr: number, pixelWidth: number, pixelHeight: number }} CanvasScene
+ */
+
 const FORMS = { circle: 0, square: 1, cross: 2 };
 const FILLED = 3;
 const DASHES = { solid: [0, 0], dashed: [8, 6], dotted: [2, 4] };
@@ -135,7 +140,7 @@ export class GlRenderer {
 	}
 
 	/**
-	 * @param {SceneContext} context
+	 * @param {CanvasScene} context
 	 * @param {{ shapes: Shape[], labels: Label[] }} scene
 	 * @param {readonly AxisRange[]} xRanges
 	 * @param {readonly AxisRange[]} yRanges
