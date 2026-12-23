@@ -155,7 +155,7 @@ describe("the exported SVG", () => {
 			yAxes: [axis("axis-1", { title: evil }), ...plot.yAxes.slice(1)],
 			options: { title: evil, legend: "top-right" },
 		});
-		assert.ok(!/<script|<b>|<x>/.test(svg));
+		for (const tag of ["<script", "<b>", "<x>"]) assert.ok(!svg.includes(tag));
 		assert.ok(svg.includes("&lt;script&gt;"));
 	});
 
