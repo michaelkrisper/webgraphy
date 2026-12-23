@@ -6,7 +6,7 @@
  *   XAxisConfig,
  * } from "../services/persistence.js"
  */
-import { getAxisById } from "./axisCalculations.js";
+import { getAxisById } from "./axisId.js";
 import { getColumnIndex } from "./columns.js";
 
 /**

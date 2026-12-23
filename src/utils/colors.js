@@ -22,45 +22,21 @@ function parseHexChannels(hex) {
 	return { r: (n >> 16) & 0xff, g: (n >> 8) & 0xff, b: n & 0xff };
 }
 
-/**
- * @param {string} hex
- * @returns {number[]}
- */
-export const hexToRgba = (hex) => {
-	const c = parseHexChannels(hex);
-	return c ? [c.r / 255, c.g / 255, c.b / 255] : [0, 0, 0];
-};
+const RGB_RE = /^rgba?\(([^)]+)\)$/;
 
 /**
- * Normalised RGB channels for a hex string with an explicit alpha.
- * @param {string} hex
- * @returns {[number, number, number, number]}
- */
-export const hexToRgbaWithAlpha = (hex, alpha = 1) => {
-	const c = parseHexChannels(hex);
-	return c ? [c.r / 255, c.g / 255, c.b / 255, alpha] : [0, 0, 0, alpha];
-};
-
-const RGB_FN_RE = /^rgba?\(([^)]+)\)$/;
-
-/**
- * Normalised [r,g,b,a] for a hex or rgb()/rgba() CSS color (theme colors like
- * `secLabelBg` carry their own alpha). Falls back to opaque black.
+ * Red, green, blue and opacity from 0 to 1, of a hex or rgb()/rgba() colour;
+ * black if it is neither. An opacity in the colour itself wins over `alpha`.
  * @param {string} css
  * @returns {[number, number, number, number]}
  */
-export const cssToRgbaWithAlpha = (css, alpha = 1) => {
-	const c = parseHexChannels(css);
-	if (c) return [c.r / 255, c.g / 255, c.b / 255, alpha];
-	const m = RGB_FN_RE.exec(css.trim());
-	if (m) {
-		const parts = m[1].split(",").map((s) => Number.parseFloat(s));
-		if (parts.length >= 3 && parts.slice(0, 3).every((n) => !Number.isNaN(n))) {
-			const a = parts.length > 3 && !Number.isNaN(parts[3]) ? parts[3] : alpha;
-			return [parts[0] / 255, parts[1] / 255, parts[2] / 255, a];
-		}
-	}
-	return [0, 0, 0, alpha];
+export const cssToRgba = (css, alpha = 1) => {
+	const hex = parseHexChannels(css);
+	if (hex) return [hex.r / 255, hex.g / 255, hex.b / 255, alpha];
+	const [r, g, b, a = alpha] = (RGB_RE.exec(css)?.[1] ?? "0,0,0")
+		.split(",")
+		.map(Number);
+	return [r / 255, g / 255, b / 255, a];
 };
 
 /**

@@ -15,13 +15,13 @@ import { memo } from "./view.js";
 export const plot = el("main", { class: "plot-area" });
 
 /** In CSS pixels, and once measured with the exact size in device pixels: it
- * can differ from the product by a pixel. */
+ * can differ from the product by a pixel. Just a guess until then. */
 export const plotSize = createStore(() => ({
 	width: 800,
 	height: 600,
 	dpr: devicePixelRatio,
-	pixelWidth: /** @type {number | undefined} */ (undefined),
-	pixelHeight: /** @type {number | undefined} */ (undefined),
+	pixelWidth: 800,
+	pixelHeight: 600,
 }));
 
 // Both, as either can change alone: the device pixels on another screen, the

@@ -2,9 +2,9 @@
 import {
 	calcLogTicks,
 	formatAxisLabel,
-	getAxisById,
 	Y_TICK_SPACING_PX,
 } from "../utils/axisCalculations.js";
+import { getAxisById } from "../utils/axisId.js";
 /** @import { LogTicks } from "../utils/axisCalculations.js" */
 import { isLogAxis } from "../utils/axisScale.js";
 import { getColumnIndex } from "../utils/columns.js";

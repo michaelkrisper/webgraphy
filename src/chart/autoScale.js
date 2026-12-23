@@ -4,14 +4,10 @@ import { mapRangeInScale } from "../utils/axisScale.js";
 import { findFirstGE, findLastLE } from "../utils/binarySearch.js";
 import { getColumnIndex } from "../utils/columns.js";
 import { AXIS_PADDING_RATIO, columnBounds, unite } from "./newSeriesFit.js";
-import { getOrComputeMonotonicity } from "./seriesPrep.js";
+import { isSorted } from "./runs.js";
 
 /** @import { Dataset, SeriesConfig } from "../services/persistence.js" */
 /** @import { Axis, Range } from "./ranges.js" */
-
-// Columns never change, so whether one is sorted is found out once.
-/** @type {WeakMap<Float32Array, boolean>} */
-const sortedColumns = new WeakMap();
 
 /**
  * Y bounds of the points whose x lies within [xMin, xMax]; null if there are
@@ -36,10 +32,9 @@ export function visibleYBounds(
 	let first = 0;
 	let last = Math.min(xData.length, yData.length) - 1;
 	// Scatter data, or x with gaps, has to be looked through completely.
-	if (getOrComputeMonotonicity(xData, sortedColumns)) {
-		first = findFirstGE(xData, xMin, refX, -1);
-		last = findLastLE(xData, xMax, refX, -1);
-		if (first === -1 || last === -1) return null;
+	if (isSorted(xData)) {
+		first = findFirstGE(xData, xMin, refX);
+		last = findLastLE(xData, xMax, refX);
 	}
 	let min = Infinity;
 	let max = -Infinity;

@@ -15,7 +15,7 @@ import {
 	removeSeriesWithUndo,
 	UNDO_HINT,
 } from "../store/undoToast.js";
-import { DEFAULT_X_AXIS_ID } from "../utils/axisCalculations.js";
+import { DEFAULT_X_AXIS_ID } from "../utils/axisId.js";
 import { getColumnIndex } from "../utils/columns.js";
 import { buildSeriesConfig, pickYAxisIdForColumn } from "../utils/series.js";
 import { el } from "./dom.js";

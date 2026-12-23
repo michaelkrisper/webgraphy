@@ -2,23 +2,15 @@
  * The code that runs on every frame or once per row, on data the size users
  * bring. The names are the keys of baseline.json.
  */
-import {
-	computeDataSlice,
-	computeDrawRanges,
-	getOrComputeMonotonicity,
-	getOrComputeSegments,
-} from "../src/chart/seriesPrep.js";
+import { findRuns, isSorted, visibleRuns } from "../src/chart/runs.js";
+import { buildScene } from "../src/chart/scene.js";
+import { THEMES } from "../src/themes.js";
 import {
 	findClosest,
 	findFirstGE,
 	findLastLE,
 } from "../src/utils/binarySearch.js";
-import {
-	m4ByLogXFloat32,
-	m4ByXFloat32,
-	m4Float32,
-	m4MergeOctave,
-} from "../src/utils/decimation.js";
+import { decimate, m4Float32 } from "../src/utils/decimation.js";
 import { compileFormula } from "../src/utils/formula.js";
 
 const MILLION = 1_000_000;
@@ -46,15 +38,45 @@ const { x, y } = makeSeries(MILLION);
 // A gap of 25 samples every 1000.
 const gappy = y.map((v, i) => (i % 1000 < 25 ? NaN : v));
 
-// The renderer hands its buffers in as well.
 const out = { x: new Float32Array(16384), y: new Float32Array(16384) };
 
-const segments = getOrComputeSegments(x, gappy, new WeakMap());
-const ranges = [];
+const ALL = [0, MILLION];
+const gaps = findRuns(x, gappy);
+const level = decimate(x, y, ALL, 0, -Infinity, Infinity, 64, false);
 
-const level = m4ByXFloat32(x, y, 0, 0, MILLION, 64);
-const levelX = level.x.slice();
-const levelY = level.y.slice();
+/** Two date axes and four y axes, as busy as a plot gets. */
+const context = {
+	width: 1600,
+	height: 900,
+	padding: { left: 160, top: 20, right: 160, bottom: 140 },
+	theme: THEMES.light,
+	xAxes: [0, 1].map((i) => ({
+		id: `axis-${i + 1}`,
+		xMode: "date",
+		showGrid: true,
+		title: { text: "Time", color: "#000" },
+		row: { top: i * 70, height: 70, tickY: 22, periodY: 38, titleY: 60 },
+	})),
+	yAxes: [0, 1, 2, 3].map((i) => ({
+		id: `axis-${i + 1}`,
+		isLeft: i < 2,
+		showGrid: true,
+		title: [{ text: "Value", color: "#000" }],
+		strip: { left: [80, 0, 1440, 1520][i], width: 80 },
+	})),
+};
+const DAY = 86_400;
+const xRanges = [30, 400].map((days, i) => ({
+	id: `axis-${i + 1}`,
+	min: 1.7e9,
+	max: 1.7e9 + days * DAY,
+}));
+const yRanges = [1, 20, 300, 4000].map((max, i) => ({
+	id: `axis-${i + 1}`,
+	min: -max,
+	max,
+}));
+const measure = (text, size) => text.length * size * 0.6;
 
 const COLUMNS = ["Time", "Value"];
 const MIXED = "([Value] * 2 + sqrt(abs([Time]))) / max(1, [Value])";
@@ -82,23 +104,23 @@ export const benchmarks = {
 	"decimate 10k": () => m4Float32(small.x, small.y, 512, out),
 	"decimate 1M": () => m4Float32(x, y, 2048, out),
 	"decimate 1M by x": () =>
-		m4ByXFloat32(x, y, 0, 0, MILLION, MILLION / 2048, out),
+		decimate(x, y, ALL, 0, -Infinity, Infinity, MILLION / 2048, false),
 	"decimate 1% of 1M by x": () =>
-		m4ByXFloat32(x, y, 0, 400_000, 410_000, 10, out),
+		decimate(x, y, ALL, 0, 400_000, 410_000, 10, false),
 	// x + 1, so that the column spans six decades.
 	"decimate 1M by log x": () =>
-		m4ByLogXFloat32(x, y, 1, 1, MILLION, 6 / 2048, out),
+		decimate(x, y, ALL, 1, -Infinity, Infinity, 6 / 2048, true),
 	"decimate 1% of 1M by log x": () =>
-		m4ByLogXFloat32(x, y, 1, 10 ** 5.4, 10 ** 5.46, 6e-5, out),
-	"merge an octave": () => m4MergeOctave(levelX, levelY, 0, 128),
-	"is 1M rising": () => getOrComputeMonotonicity(x, new WeakMap()),
-	"split 1M at gaps": () => getOrComputeSegments(x, gappy, new WeakMap()),
-	"1000 visible slices of 1M": everywhere((at) =>
-		computeDataSlice(x, at, at + 10_000, 0, true),
+		decimate(x, y, ALL, 1, 10 ** 5.4, 10 ** 5.46, 6e-5, true),
+	"decimate a level further": () =>
+		decimate(level.x, level.y, level.runs, 0, -Infinity, Infinity, 128, false),
+	// A view of its own each time, for the answer is remembered.
+	"is 1M rising": () => isSorted(x.subarray()),
+	"split 1M at gaps": () => findRuns(x.subarray(), gappy),
+	"1000 times the visible runs": everywhere((at) =>
+		visibleRuns(gaps, x, 0, at, at + 10_000),
 	),
-	"1000 times the ranges between gaps": everywhere((at) =>
-		computeDrawRanges(segments, true, at, at + 10_000, ranges),
-	),
+	"build a scene": () => buildScene(context, xRanges, yRanges, measure),
 	"1000 times the first >=": everywhere((at) => findFirstGE(x, at, 0, MILLION)),
 	"1000 times the last <=": everywhere((at) => findLastLE(x, at, 0, 0)),
 	"1000 times the closest": everywhere((at) => findClosest(x, at, 0)),

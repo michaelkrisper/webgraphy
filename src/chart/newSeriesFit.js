@@ -1,5 +1,5 @@
 /** @import { Dataset, SeriesConfig } from "../services/persistence.js" */
-import { DEFAULT_X_AXIS_ID } from "../utils/axisCalculations.js";
+import { DEFAULT_X_AXIS_ID } from "../utils/axisId.js";
 import {
 	padRange as padScaleRange,
 	positiveBounds,

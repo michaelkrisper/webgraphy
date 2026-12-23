@@ -9,7 +9,6 @@ import { sceneContext } from "../chart/chartLayout.js";
 import { createRenderer } from "../chart/renderer.js";
 import { ChartGantt, Expand } from "../icons/iconData.js";
 import { graphStore } from "../store/graphStore.js";
-import { hexToRgba } from "../utils/colors.js";
 import { lineWidthOf } from "../utils/lineWidth.js";
 import { SHORTCUTS, shortcutHint } from "../utils/shortcuts.js";
 import { axisZones } from "./axisZones.js";
@@ -26,8 +25,7 @@ import { schedule, view, watch } from "./view.js";
 import { onFrame, requestFrame } from "./viewport.js";
 import "./chartInput.js";
 
-/** @import { RenderFailure } from "../chart/renderFailure.js" */
-/** @import { RendererSeriesInput } from "../chart/rendererCore.js" */
+/** @import { RenderFailure, RenderSeries } from "../chart/glRenderer.js" */
 
 const canvas = el("canvas", {
 	role: "img",
@@ -73,7 +71,7 @@ function updateScene() {
 	requestFrame();
 }
 
-/** @returns {RendererSeriesInput[]} */
+/** @returns {RenderSeries[]} */
 function rendererSeries() {
 	const { previewColor, previewStyle } = graphStore.getState();
 	return plotData().metadata.map(({ series, xAxis, axis, xCol, yCol }) => {
@@ -88,13 +86,12 @@ function rendererSeries() {
 			id: s.id,
 			xAxisId: xAxis.id,
 			yAxisId: axis.id,
-			hidden: false,
-			xData: xCol.data,
-			yData: yCol.data,
+			x: xCol.data,
+			y: yCol.data,
 			xRef: xCol.refPoint,
 			yRef: yCol.refPoint,
-			lineColorRgba: hexToRgba(color ?? s.lineColor),
-			pointColorRgba: hexToRgba(color ?? s.pointColor),
+			lineColor: color ?? s.lineColor,
+			pointColor: color ?? s.pointColor,
 			lineStyle: s.lineStyle,
 			pointStyle: s.pointStyle,
 			lineWidth: lineWidthOf(s),
@@ -119,12 +116,12 @@ onFrame(({ xAxes, yAxes, moving }) => {
 	/** @param {typeof xAxes | typeof yAxes} axes */
 	const slim = (axes) =>
 		axes.map(({ id, min, max, scale }) => ({ id, min, max, scale }));
-	renderer.draw(
-		slim(xAxes),
-		slim(yAxes),
+	renderer.draw({
+		xRanges: slim(xAxes),
+		yRanges: slim(yAxes),
 		moving,
-		graphStore.getState().highlightedSeriesId,
-	);
+		highlight: graphStore.getState().highlightedSeriesId,
+	});
 });
 
 const later = (/** @type {() => void} */ job) => () => schedule(job);

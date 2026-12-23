@@ -155,7 +155,7 @@ test("the worker-rendered plot comes back after a WebGL context loss", async ({
 	const send = (restore: boolean) =>
 		page.evaluate((restore) => {
 			window.__renderWorkers!.at(-1)!.postMessage({
-				t: "simulateContextLoss",
+				type: "simulateContextLoss",
 				restore,
 			});
 		}, restore);

@@ -9,7 +9,7 @@
  *   XAxisConfig,
  * } from "../services/persistence.js"
  */
-import { DEFAULT_X_AXIS_ID, getAxisById } from "../utils/axisCalculations.js";
+import { DEFAULT_X_AXIS_ID, getAxisById } from "../utils/axisId.js";
 import { getColumnIndex } from "../utils/columns.js";
 
 /** Cap on x-values sampled when deriving categorical labels for a forced axis. */

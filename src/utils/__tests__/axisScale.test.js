@@ -4,7 +4,6 @@ import { near } from "../../__tests__/assertions.js";
 
 import {
 	calcLogTicks,
-	calcYAxisTicks,
 	formatAxisLabel,
 	formatLogTickLabel,
 	LOG_TICK_PRECISION,
@@ -121,7 +120,6 @@ describe("calcLogTicks", () => {
 	it("falls back to sparse decades across many decades", () => {
 		const t = calcLogTicks(1e-20, 1e20, 300, 30);
 		// 40 decades in 300px: every 5th decade labelled.
-		assert.equal(t.actualStep, 5);
 		for (const v of t.ticks) {
 			assert.equal(Math.abs(Math.round(Math.log10(v)) % 5), 0);
 		}
@@ -146,14 +144,6 @@ describe("calcLogTicks", () => {
 		assert.deepEqual(calcLogTicks(0, 10, 300, 30).ticks, []);
 		assert.deepEqual(calcLogTicks(-1, 10, 300, 30).ticks, []);
 		assert.deepEqual(calcLogTicks(10, 1, 300, 30).ticks, []);
-	});
-
-	it("is what calcYAxisTicks returns for a log axis", () => {
-		const y = calcYAxisTicks(1, 1000, 200, undefined, undefined, true);
-		assert.deepEqual(y.ticks, [1, 10, 100, 1000]);
-		assert.ok(y.minorTicks?.length > 0);
-		// Categorical axes ignore the log flag.
-		assert.deepEqual(calcYAxisTicks(0, 3, 300, 1, 4, true).ticks, [0, 1, 2, 3]);
 	});
 });
 

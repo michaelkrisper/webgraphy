@@ -4,27 +4,18 @@ import { near } from "../../__tests__/assertions.js";
 
 import {
 	AXIS_EPSILON,
-	calcCategoricalTicks,
 	calcNumericPrecision,
 	calcNumericStep,
 	calcNumericTicks,
-	calcYAxisTicks,
 	formatAxisLabel,
 	formatLogTickLabel,
-	getAxisById,
-	DEFAULT_X_AXIS_ID,
 } from "../axisCalculations.js";
+import { getAxisById } from "../axisId.js";
 import { setDisplayLocale } from "../displayFormat.js";
 
 describe("Constants", () => {
 	it("exports AXIS_EPSILON correctly", () => {
 		assert.equal(AXIS_EPSILON, 1e-10);
-	});
-});
-
-describe("DEFAULT_X_AXIS_ID", () => {
-	it("should have value 'axis-1'", () => {
-		assert.equal(DEFAULT_X_AXIS_ID, "axis-1");
 	});
 });
 
@@ -148,71 +139,18 @@ describe("formatAxisLabel", () => {
 	});
 });
 
-describe("calcCategoricalTicks", () => {
-	it("handles cases where min and max are negative", () => {
-		assert.deepEqual(calcCategoricalTicks(-10, -5, 10), []);
-	});
-
-	it("handles cases where min is large and max is even larger", () => {
-		assert.deepEqual(calcCategoricalTicks(20, 30, 5), []);
-	});
-
-	it("generates integer ticks within bounds", () => {
-		assert.deepEqual(calcCategoricalTicks(0, 5, 10), [0, 1, 2, 3, 4, 5]);
-	});
-
-	it("bounds minimum at 0", () => {
-		assert.deepEqual(calcCategoricalTicks(-5, 5, 10), [0, 1, 2, 3, 4, 5]);
-	});
-
-	it("bounds maximum at categoryCount - 1", () => {
-		assert.deepEqual(calcCategoricalTicks(0, 10, 5), [0, 1, 2, 3, 4]);
-	});
-
-	it("handles decimal bounds by clamping inward", () => {
-		assert.deepEqual(calcCategoricalTicks(1.5, 4.5, 10), [2, 3, 4]);
-	});
-
-	it("returns empty array if min > max after rounding/bounding", () => {
-		assert.deepEqual(calcCategoricalTicks(5, 0, 10), []);
-		assert.deepEqual(calcCategoricalTicks(4.5, 4.2, 10), []);
-		assert.deepEqual(calcCategoricalTicks(10, 15, 5), []); // max bounded to 4, min is 10, min > max
-	});
-});
-
 describe("calcNumericTicks", () => {
-	it("generates ticks covering the range", () => {
-		const ticks = calcNumericTicks(0, 10, 2);
-		assert.ok(ticks[0] <= 0);
-		assert.ok(ticks[ticks.length - 1] >= 10);
+	it("are the multiples within the range, both ends included", () => {
+		assert.deepEqual(calcNumericTicks(-3, 4, 2), [-2, 0, 2, 4]);
+		assert.deepEqual(calcNumericTicks(0.1, 0.3, 0.1), [0.1, 0.2, 0.3]);
+		for (const step of [0.05, 0.1, 0.2, 1e-7, 5e-12]) {
+			const ticks = calcNumericTicks(0, Number((20 * step).toPrecision(3)), step);
+			assert.equal(ticks.length, 21);
+		}
 	});
-	it("caps at 200 ticks", () => {
-		assert.ok(calcNumericTicks(0, 1e6, 1).length <= 201);
-	});
-});
-
-describe("calcYAxisTicks", () => {
-	it("uses calcCategoricalTicks if categoryCount is provided", () => {
-		const result = calcYAxisTicks(0, 5, 400, undefined, 10);
-		assert.deepEqual(result.ticks, [0, 1, 2, 3, 4, 5]);
-		assert.equal(result.precision, 0);
-		assert.equal(result.actualStep, 1);
-	});
-	it("returns ticks, precision, and actualStep", () => {
-		const result = calcYAxisTicks(0, 100, 400);
-		assert.ok(result.ticks.length > 0);
-		assert.ok(result.precision >= 0);
-		assert.ok(result.actualStep > 0);
-	});
-	it("handles zero range", () => {
-		const result = calcYAxisTicks(5, 5, 400);
-		assert.deepEqual(result.ticks, []);
-		assert.equal(result.actualStep, 1);
-	});
-	it("handles negative or zero step gracefully", () => {
-		const result = calcYAxisTicks(0, 100, 400, -5);
-		assert.deepEqual(result.ticks, []);
-		assert.equal(result.actualStep, 1);
+	it("end somewhere, whatever the step", () => {
+		assert.equal(calcNumericTicks(0, 1e6, 1).length, 201);
+		assert.ok(calcNumericTicks(1e20, 1e20 + 1e5, 1).length <= 201);
 	});
 });
 

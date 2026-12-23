@@ -9,8 +9,6 @@ import {
 /** Tolerance for floating-point axis bounds comparisons. */
 export const AXIS_EPSILON = 1e-10;
 
-export { DEFAULT_X_AXIS_ID, getAxisById } from "./axisId.js";
-
 /**
  * Round a raw step size to a nice human-readable step.
  * @param {number} range
@@ -94,39 +92,26 @@ export function formatAxisLabel(val, precision) {
 	return str;
 }
 
-/**
- * Generate categorical integer ticks 0..N-1 within [min,max].
- * @param {number} min
- * @param {number} max
- * @param {number} categoryCount
- * @returns {number[]}
- */
-export function calcCategoricalTicks(min, max, categoryCount) {
-	const lo = Math.max(0, Math.ceil(min));
-	const hi = Math.min(categoryCount - 1, Math.floor(max));
-	/** @type {number[]} */
-	const ticks = [];
-	for (let i = lo; i <= hi; i++) ticks.push(i);
-	return ticks;
-}
-
 /** Hard cap on generated numeric ticks, guarding against pathological steps. */
 const MAX_NUMERIC_TICKS = 200;
 
 /**
- * Generate tick values from min to max for a given step.
+ * The multiples of a step from calcNumericStep between min and max.
  * @param {number} min
  * @param {number} max
  * @param {number} step
- * @returns {number[]}
  */
 export function calcNumericTicks(min, max, step) {
-	const first = Math.ceil((min - step) / step) * step;
+	// 3 / 10 is 0.3 but 3 * 0.1 is not, and would lie beyond an axis to 0.3.
+	const perUnit = Math.round(1 / step);
 	/** @type {number[]} */
 	const ticks = [];
-	for (let t = first; t <= max + step; t += step) {
-		if (ticks.length > MAX_NUMERIC_TICKS) break;
-		ticks.push(t);
+	const first = Math.floor(min / step);
+	// Counted, for first + i may be first again if both are huge.
+	for (let i = 0; i <= MAX_NUMERIC_TICKS; i++) {
+		const at = step < 1 ? (first + i) / perUnit : (first + i) * step;
+		if (at > max) break;
+		if (at >= min) ticks.push(at);
 	}
 	return ticks;
 }
@@ -141,7 +126,6 @@ const LOG_DECADE_STRIDES = [1, 2, 3, 5, 10, 20, 25, 50, 100];
  * @property {number[]} ticks Labelled ticks (gridded).
  * @property {number[]} minorTicks Unlabelled ticks between them (short marks, light grid).
  * @property {number} precision LOG_TICK_PRECISION, or a decimal count for the linear fallback.
- * @property {number} actualStep
  */
 
 /**
@@ -158,7 +142,7 @@ const LOG_DECADE_STRIDES = [1, 2, 3, 5, 10, 20, 25, 50, 100];
  * @returns {LogTicks}
  */
 export function calcLogTicks(min, max, spanPx, minLabelPx) {
-	const empty = { ticks: [], minorTicks: [], precision: 0, actualStep: 1 };
+	const empty = { ticks: [], minorTicks: [], precision: 0 };
 	if (!(min > 0) || !(max > min) || !(spanPx > 0)) return empty;
 	const lo = Math.log10(min);
 	const hi = Math.log10(max);
@@ -186,7 +170,6 @@ export function calcLogTicks(min, max, spanPx, minLabelPx) {
 			ticks,
 			minorTicks,
 			precision: LOG_TICK_PRECISION,
-			actualStep: stride,
 		};
 	}
 
@@ -211,7 +194,7 @@ export function calcLogTicks(min, max, spanPx, minLabelPx) {
 		}
 	}
 	if (visible >= 2) {
-		return { ticks, minorTicks, precision: LOG_TICK_PRECISION, actualStep: 1 };
+		return { ticks, minorTicks, precision: LOG_TICK_PRECISION };
 	}
 
 	const step = calcNumericStep(
@@ -222,53 +205,8 @@ export function calcLogTicks(min, max, spanPx, minLabelPx) {
 		ticks: calcNumericTicks(min, max, step).filter((t) => t > 0),
 		minorTicks: [],
 		precision: calcNumericPrecision(step),
-		actualStep: step,
 	};
 }
 
 /** Px between y tick labels; the linear path derives its tick count from it. */
 export const Y_TICK_SPACING_PX = 30;
-
-/**
- * Full Y-axis tick calculation: returns ticks, precision, and actualStep.
- * @param {number} min
- * @param {number} max
- * @param {number} chartHeight
- * @param {number} [lockedStep]
- * @param {number} [categoryCount]
- * @returns {{ ticks: number[]; precision: number; actualStep: number; minorTicks?: number[] }}
- */
-export function calcYAxisTicks(
-	min,
-	max,
-	chartHeight,
-	lockedStep,
-	categoryCount,
-	log = false,
-) {
-	const range = max - min;
-	if (range <= 0) return { ticks: [], precision: 0, actualStep: 1 };
-	if (log && categoryCount === undefined) {
-		return calcLogTicks(min, max, chartHeight, Y_TICK_SPACING_PX);
-	}
-	if (categoryCount !== undefined) {
-		return {
-			ticks: calcCategoricalTicks(min, max, categoryCount),
-			precision: 0,
-			actualStep: 1,
-		};
-	}
-	const step =
-		lockedStep ??
-		calcNumericStep(
-			range,
-			Math.max(2, Math.floor(chartHeight / Y_TICK_SPACING_PX)),
-		);
-	if (step <= 0) return { ticks: [], precision: 0, actualStep: 1 };
-	const precision = calcNumericPrecision(step);
-	return {
-		ticks: calcNumericTicks(min, max, step),
-		precision,
-		actualStep: step,
-	};
-}

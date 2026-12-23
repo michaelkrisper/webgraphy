@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { near } from "./assertions.js";
 
 import { COLOR_PALETTE, THEMES } from "../themes.js";
-import { cssToRgbaWithAlpha, hexToRgb, rgbToHex } from "../utils/colors.js";
+import { cssToRgba, hexToRgb, rgbToHex } from "../utils/colors.js";
 
 /**
  * WCAG contrast is arithmetic, so it can simply be checked rather than
@@ -31,7 +31,7 @@ function contrastRatio(a, b) {
 
 /** A translucent `rgba()` theme colour composited over an opaque hex. */
 function over(css, under) {
-	const [r, g, b, a] = cssToRgbaWithAlpha(css);
+	const [r, g, b, a] = cssToRgba(css);
 	const u = hexToRgb(under);
 	return rgbToHex(
 		r * 255 * a + u.r * (1 - a),

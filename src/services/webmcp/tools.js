@@ -12,7 +12,7 @@ import {
 	withHistory,
 } from "../../store/graphStore.js";
 import { notify } from "../../store/notificationStore.js";
-import { DEFAULT_X_AXIS_ID } from "../../utils/axisCalculations.js";
+import { DEFAULT_X_AXIS_ID } from "../../utils/axisId.js";
 import { parseAxisValue, validateAxisRange } from "../../utils/axisRange.js";
 import { getColumnIndex } from "../../utils/columns.js";
 import {
