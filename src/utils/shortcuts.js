@@ -258,9 +258,8 @@ const KEYBOARD_OWNERS = "dialog[open], [popover]";
  * An open dialog or popover owns the keyboard: window-level chart shortcuts
  * stand down while one is on screen, so arrows and +/- reach it instead of
  * panning the chart behind it.
- * @param {Document} [doc]
  * @returns {boolean}
  */
-export function overlayOwnsKeyboard(doc = document) {
-	return doc.querySelector(KEYBOARD_OWNERS) !== null;
+export function overlayOwnsKeyboard() {
+	return document.querySelector(KEYBOARD_OWNERS) !== null;
 }

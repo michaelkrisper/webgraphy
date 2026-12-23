@@ -198,16 +198,16 @@ npm install
 npm run dev
 ```
 
-| Script                            | Purpose                                                                                                    |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `npm run dev` / `npm run preview` | Serve the sources / the finished site                                                                      |
-| `npm run build`                   | Put the site together in `dist/`: sources, version, module and service worker lists                        |
-| `npm run typecheck`               | Check the JSDoc types with `tsc`; it emits nothing                                                         |
-| `npm run lint`                    | ESLint (Biome only formats)                                                                                |
-| `npm run format` / `format:check` | Biome formatter; CI enforces `format:check`                                                                |
-| `npm test`                        | Vitest, one-shot; `npx vitest run --coverage` enforces the coverage thresholds as CI does                  |
-| `npm run e2e`                     | Playwright smoke and visual regression against the finished site (`npx playwright install chromium` first) |
-| `npm run bench:check`             | Hot-path benchmarks vs. `bench-baseline.json`; advisory locally, binding in CI                             |
+| Script                            | Purpose                                                                                                         |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `npm run dev` / `npm run preview` | Serve the sources / the finished site                                                                           |
+| `npm run build`                   | Put the site together in `dist/`: sources, version, module and service worker lists                             |
+| `npm run typecheck`               | Check the JSDoc types with `tsc`; it emits nothing                                                              |
+| `npm run lint`                    | ESLint (Biome only formats)                                                                                     |
+| `npm run format` / `format:check` | Biome formatter; CI enforces `format:check`                                                                     |
+| `npm test`                        | Unit tests with Node's own runner; `npm run test:full` adds the coverage thresholds, as in CI                   |
+| `npm run e2e`                     | Playwright: the app, single modules and screenshots in a real browser (`npx playwright install chromium` first) |
+| `npm run bench`                   | Hot-path benchmarks vs. `bench/baseline.json`; binding in CI                                                    |
 
 When you change `package.json`, commit the updated `package-lock.json` with it.
 Run format, lint and tests before opening a pull request.

@@ -13,17 +13,8 @@ import { CSS_DPI, canvasLimitError } from "./exportOptions.js";
  * } from "./persistence.js"
  */
 import { setPngBlobDpi } from "./pngMetadata.js";
-import { exportToSVG, formatDate } from "./svgExport.js";
+import { exportToSVG } from "./svgExport.js";
 /** @import { SvgExportOptions } from "./svgExport.js" */
-
-export { exportToSVG, formatDate };
-
-/**
- * @typedef {object} PngExportOptionsOwn
- * @property {number} [pixelRatio] Device pixels per layout px; defaults to the screen's devicePixelRatio.
- */
-
-/** @typedef {SvgExportOptions & PngExportOptionsOwn} PngExportOptions */
 
 /** The requested image is beyond what the browser can allocate as a canvas. */
 export class CanvasSizeError extends Error {
@@ -79,17 +70,6 @@ const rasterize = (svgString, width, height, pixelRatio, background) => {
 };
 
 /**
- * Converts plot to PNG by rendering SVG on canvas with device-pixel scaling.
- * Returns data URL suitable for download or clipboard.
- * @param {Dataset[]} datasets - Array of imported datasets
- * @param {SeriesConfig[]} series - Series configurations
- * @param {XAxisConfig[]} xAxes - X-axis array
- * @param {YAxisConfig[]} yAxes - Y-axis array
- * @param {number} width - Canvas width in logical pixels
- * @param {number} height - Canvas height in logical pixels
- * @param {Theme} theme - Theme for styling
- * @param {PngExportOptions} options - SVG options plus the pixel ratio
- * @returns {Promise<string>} {Promise<string>} PNG data URL (data:image/png;...)
  * @param {Dataset[]} datasets
  * @param {SeriesConfig[]} series
  * @param {XAxisConfig[]} xAxes
@@ -97,40 +77,8 @@ const rasterize = (svgString, width, height, pixelRatio, background) => {
  * @param {number} width
  * @param {number} height
  * @param {Theme} theme
- * @param {PngExportOptions} [options]
- */
-export const exportToPNG = async (
-	datasets,
-	series,
-	xAxes,
-	yAxes,
-	width,
-	height,
-	theme,
-	options = {},
-) => {
-	const canvas = await renderPNGCanvas(
-		datasets,
-		series,
-		xAxes,
-		yAxes,
-		width,
-		height,
-		theme,
-		options,
-	);
-	return canvas.toDataURL("image/png");
-};
-
-/**
- * @param {Dataset[]} datasets
- * @param {SeriesConfig[]} series
- * @param {XAxisConfig[]} xAxes
- * @param {YAxisConfig[]} yAxes
- * @param {number} width
- * @param {number} height
- * @param {Theme} theme
- * @param {PngExportOptions} options
+ * @param {number} pixelRatio device pixels per layout px
+ * @param {SvgExportOptions} options
  */
 const renderPNGCanvas = (
 	datasets,
@@ -140,9 +88,9 @@ const renderPNGCanvas = (
 	width,
 	height,
 	theme,
+	pixelRatio,
 	options,
 ) => {
-	const { pixelRatio = window.devicePixelRatio || 1, ...svgOptions } = options;
 	const svgString = exportToSVG(
 		datasets,
 		series,
@@ -151,7 +99,7 @@ const renderPNGCanvas = (
 		width,
 		height,
 		theme,
-		svgOptions,
+		options,
 	);
 	return rasterize(
 		svgString,
@@ -280,7 +228,8 @@ export async function renderImage(plot, request, theme) {
 		width,
 		height,
 		theme,
-		{ ...options, pixelRatio },
+		pixelRatio,
+		options,
 	);
 	// toBlob, not toDataURL: a large PNG as a base64 string can exceed the
 	// engine's maximum string length.
@@ -296,93 +245,3 @@ export async function renderImage(plot, request, theme) {
 	// export, which then opens at its on-screen size like a HiDPI screenshot.
 	return setPngBlobDpi(blob, CSS_DPI * pixelRatio);
 }
-
-/**
- * Triggers browser file download for SVG, PNG, or JSON content.
- * Handles both data URLs (already encoded) and plain text content.
- * @param {string} content - File content (data URL or text) to download
- * @param {string} fileName - Name for the downloaded file (e.g., "chart.svg")
- * @param {string} contentType - MIME type (e.g., "image/svg+xml", "application/json")
- * @returns {void} {void}
- * @param {string} content
- * @param {string} fileName
- * @param {string} contentType
- */
-export const downloadFile = (content, fileName, contentType) => {
-	const a = document.createElement("a");
-	const isDataUrl = content.startsWith("data:");
-	/** @type {string} */
-	let urlToDownload;
-
-	if (isDataUrl) {
-		// Ensure the data URL has a safe MIME type to prevent XSS
-		try {
-			const url = new URL(content);
-			if (url.protocol !== "data:") {
-				throw new Error("Invalid URL protocol: expected 'data:'");
-			}
-			const commaIndex = url.pathname.indexOf(",");
-			if (commaIndex === -1) {
-				throw new Error("Invalid data URL format: missing comma");
-			}
-			const mediaTypeAndParams = url.pathname.slice(0, commaIndex);
-			const parts = mediaTypeAndParams.split(";");
-			// If no media type is specified, it defaults to text/plain;charset=US-ASCII
-			const mimeType = parts[0].trim().toLowerCase() || "text/plain";
-
-			if (!mimeType.startsWith("image/") && !mimeType.startsWith("application/")) {
-				throw new Error(
-					`Unsupported MIME type: ${mimeType}. Expected 'image/*' or 'application/*'`,
-				);
-			}
-			const lowerMimeType = mimeType.toLowerCase();
-			if (
-				lowerMimeType.includes("svg") ||
-				lowerMimeType.includes("xml") ||
-				lowerMimeType.includes("html")
-			) {
-				throw new Error(`Unsafe MIME type detected: ${mimeType}`);
-			}
-
-			const data = url.pathname.slice(commaIndex + 1);
-			const isBase64 = parts.includes("base64");
-
-			/** @type {Uint8Array<ArrayBuffer>} */
-			let arrayBuffer;
-			if (isBase64) {
-				// atob yields a binary string — one byte per code unit — so
-				// charCodeAt is the correct way to recover the bytes.
-				const byteString = atob(data);
-				arrayBuffer = new Uint8Array(byteString.length);
-				for (let i = 0; i < byteString.length; i++) {
-					arrayBuffer[i] = byteString.charCodeAt(i);
-				}
-			} else {
-				// decodeURIComponent has already decoded the percent-escapes as
-				// UTF-8, so `data` is text, not bytes. Re-encoding it keeps that
-				// intact; a charCodeAt loop would emit Latin-1 for U+0080..U+00FF
-				// and truncate anything above U+00FF outright.
-				// Copied into a plain ArrayBuffer because TextEncoder returns an
-				// ArrayBufferLike view, which Blob does not accept.
-				const encoded = new TextEncoder().encode(decodeURIComponent(data));
-				arrayBuffer = new Uint8Array(encoded);
-			}
-
-			const blob = new Blob([arrayBuffer], { type: contentType || mimeType });
-			urlToDownload = URL.createObjectURL(blob);
-		} catch (error) {
-			throw new Error("Unsafe data URL scheme detected", { cause: error });
-		}
-	} else {
-		const file = new Blob([content], { type: contentType });
-		urlToDownload = URL.createObjectURL(file);
-	}
-
-	a.href = urlToDownload;
-	a.download = fileName;
-	a.click();
-
-	// Security/Memory leak prevention: automatically revoke the object URL after a short delay
-	// to ensure the browser has time to start the download.
-	setTimeout(() => URL.revokeObjectURL(urlToDownload), 100);
-};

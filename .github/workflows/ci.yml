@@ -69,7 +69,7 @@ jobs:
       - name: Types
         run: npm run typecheck
       - name: Test (with coverage thresholds)
-        run: npx vitest run --coverage
+        run: npm run test:full
       - name: Build
         # The release version, so the site shows exactly the tag it ships
         # under. Empty off main: appVersion.mjs uses git describe then.
@@ -159,16 +159,9 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Benchmark hot path against the baseline
-        # Normalised against control workloads measured in the same run, so
-        # results survive the spread between runner classes. Fails the build
-        # only here: CI has a dedicated runner, developer machines do not.
-        # Measured a second time before failing: a single benchmark now and
-        # then lands past the tolerance on a noisy runner with a low rme, and
-        # a real regression fails both runs (#797).
-        run: npm run bench:check || npm run bench:check
+        run: npm run bench
       - name: Upload raw benchmark result
-        # Lets a clean baseline be regenerated from a run on an idle runner,
-        # without measuring on a contended developer machine.
+        # To accept it: copy it over bench/baseline.json.
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

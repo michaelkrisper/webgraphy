@@ -4,8 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
  * The keyboard path through the whole application, in a real browser.
  *
  * Unit tests prove individual controls are focusable and that the modal layer
- * traps focus. Neither says anything about the *sequence*: jsdom performs no
- * layout, so it cannot tell whether a stop is visible, where it sits on
+ * traps focus. Neither says anything about the *sequence*: whether a stop is visible, where it sits on
  * screen, or whether the order between components makes sense. This walks the
  * document from the top the way a keyboard-only user does and asserts the run
  * reaches every surface needed to load data, configure a series and read the

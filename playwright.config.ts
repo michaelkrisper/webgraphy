@@ -1,20 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * End-to-end smoke tests against a real browser.
- *
- * These exist because the unit suite runs in jsdom, which has no WebGL2: the
- * renderer, both GLSL programs and the OffscreenCanvas worker backend are
- * never executed there. Headless Chromium does run them, so this is the only
- * place a shader that fails to compile, or a chart drawn at the wrong scale,
- * can be caught.
- *
- * Deliberately small. The goal is a tripwire on what unit tests structurally
- * cannot reach, not a second test pyramid.
+ * Tests in a real browser: the app as a whole (e2e/) and single modules that
+ * need more than Node has (e2e/modules/).
  */
 export default defineConfig({
 	testDir: "./e2e",
-	// The whole suite is a smoke test; a slow one signals a real problem.
+	// A slow test signals a real problem.
 	timeout: 30_000,
 	expect: {
 		timeout: 10_000,

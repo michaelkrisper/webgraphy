@@ -70,14 +70,3 @@ export class LabelCuller {
 		return true;
 	}
 }
-
-/**
- * Labels that survive culling, given a text-width measure.
- * @param {readonly RenderLabel[]} labels
- * @param {(l: RenderLabel) => number} measure
- * @returns {RenderLabel[]}
- */
-export function cullLabels(labels, measure) {
-	const culler = new LabelCuller();
-	return labels.filter((l) => culler.accept(l, measure(l)));
-}

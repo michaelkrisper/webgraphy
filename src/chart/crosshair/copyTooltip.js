@@ -12,17 +12,16 @@ import {
  * focused text control, an open dialog or popover, or a text selection
  * anywhere on the page all keep the browser's own copy.
  * @param {Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "target" | "defaultPrevented">} e
- * @param {Document} [doc]
  * @returns {boolean}
  */
-export function shouldCopyTooltip(e, doc = document) {
+export function shouldCopyTooltip(e) {
 	if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || e.altKey) return false;
 	if (!hasKey(SHORTCUTS.copyTooltip, e.key)) return false;
 	if (isEditableTarget(e.target)) return false;
 	if (/** @type {HTMLElement | null} */ (e.target)?.isContentEditable)
 		return false;
-	if (overlayOwnsKeyboard(doc)) return false;
-	const sel = doc.getSelection();
+	if (overlayOwnsKeyboard()) return false;
+	const sel = getSelection();
 	return !sel || sel.toString() === "";
 }
 

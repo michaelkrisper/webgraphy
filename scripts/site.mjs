@@ -58,7 +58,7 @@ export function buildSite(
 	cpSync(path.join(ROOT, "public"), out, { recursive: true });
 	cpSync(path.join(ROOT, "src"), path.join(out, "src"), {
 		recursive: true,
-		filter: (file) => !/__(tests|bench)__/.test(file) && !/\.ts$/.test(file),
+		filter: (file) => !/__tests__|\.test\.js$/.test(file),
 	});
 	write("src/version.js", `export const APP_VERSION = "${version}";\n`);
 

@@ -39,7 +39,7 @@ graphify-out/
 .remember/
 .ruff_cache/
 
-# Benchmark run output; the committed baseline is bench-baseline.json.
+# Benchmark run output; the committed baseline is bench/baseline.json.
 bench-result.json
 
 # Bundle composition report from `npm run analyze`.

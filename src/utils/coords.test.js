@@ -1,0 +1,532 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { near } from "../__tests__/assertions.js";
+
+import { screenToWorld, worldToScreen } from "./coords.js";
+
+describe("Coordinate Conversions", () => {
+	describe("worldToScreen", () => {
+		it("defaults to zero padding if not provided", () => {
+			const viewWithoutPadding = {
+				xMin: 0,
+				xMax: 100,
+				yMin: 0,
+				yMax: 100,
+				width: 1000,
+				height: 500,
+			};
+
+			const viewWithZeroPadding = {
+				...viewWithoutPadding,
+				padding: { top: 0, right: 0, bottom: 0, left: 0 },
+			};
+
+			assert.deepEqual(
+				worldToScreen(50, 50, viewWithoutPadding),
+				worldToScreen(50, 50, viewWithZeroPadding),
+			);
+		});
+
+		it("converts correctly without padding", () => {
+			const view = {
+				xMin: 0,
+				xMax: 100,
+				yMin: 0,
+				yMax: 100,
+				width: 1000,
+				height: 500,
+			};
+
+			assert.deepEqual(worldToScreen(0, 0, view), { x: 0, y: 500 });
+			assert.deepEqual(worldToScreen(100, 100, view), { x: 1000, y: 0 });
+			assert.deepEqual(worldToScreen(50, 50, view), { x: 500, y: 250 });
+			assert.deepEqual(worldToScreen(-10, 110, view), { x: -100, y: -50 });
+		});
+
+		it("handles division by zero when min and max bounds are equal", () => {
+			const view = {
+				xMin: 100,
+				xMax: 100,
+				yMin: 50,
+				yMax: 50,
+				width: 1000,
+				height: 500,
+			};
+
+			const result = worldToScreen(100, 50, view);
+
+			// Degenerate (zero-width) range centers the point instead of NaN.
+			assert.deepEqual(result, { x: 500, y: 250 });
+		});
+
+		it("handles negative coordinates correctly", () => {
+			const view = {
+				xMin: -100,
+				xMax: 100,
+				yMin: -100,
+				yMax: 100,
+				width: 1000,
+				height: 500,
+			};
+
+			assert.deepEqual(worldToScreen(-50, -50, view), { x: 250, y: 375 });
+		});
+
+		it("handles zero width and height views correctly", () => {
+			const view = {
+				xMin: 0,
+				xMax: 100,
+				yMin: 0,
+				yMax: 100,
+				width: 0,
+				height: 0,
+				padding: { top: 0, right: 0, bottom: 0, left: 0 },
+			};
+
+			assert.deepEqual(worldToScreen(50, 50, view), { x: 0, y: 0 });
+		});
+
+		it("handles negative padding values correctly", () => {
+			const view = {
+				xMin: 0,
+				xMax: 100,
+				yMin: 0,
+				yMax: 100,
+				width: 1000,
+				height: 500,
+				padding: { top: -10, right: -20, bottom: -30, left: -40 },
+			};
+
+			assert.deepEqual(worldToScreen(50, 50, view), { x: 490, y: 260 });
+		});
+
+		it("converts correctly with padding", () => {
+			const view = {
+				xMin: 0,
+				xMax: 100,
+				yMin: 0,
+				yMax: 100,
+				width: 1000,
+				height: 500,
+				padding: { top: 10, right: 20, bottom: 30, left: 40 },
+			};
+
+			assert.deepEqual(worldToScreen(0, 0, view), { x: 40, y: 470 });
+
+			assert.deepEqual(worldToScreen(100, 100, view), { x: 980, y: 10 });
+
+			assert.deepEqual(worldToScreen(50, 50, view), { x: 510, y: 240 });
+		});
+
+		it("handles negative coordinate ranges", () => {
+			const view = {
+				xMin: -100,
+				xMax: -50,
+				yMin: -100,
+				yMax: -50,
+				width: 1000,
+				height: 500,
+			};
+
+			assert.deepEqual(worldToScreen(-100, -100, view), { x: 0, y: 500 });
+			assert.deepEqual(worldToScreen(-50, -50, view), { x: 1000, y: 0 });
+			assert.deepEqual(worldToScreen(-75, -75, view), { x: 500, y: 250 });
+		});
+
+		it("handles inverted ranges (max < min)", () => {
+			const view = {
+				xMin: 100,
+				xMax: 0,
+				yMin: 100,
+				yMax: 0,
+				width: 1000,
+				height: 500,
+			};
+
+			assert.deepEqual(worldToScreen(100, 100, view), { x: 0, y: 500 });
+			assert.deepEqual(worldToScreen(0, 0, view), { x: 1000, y: 0 });
+		});
+
+		it("handles zero range (min === max)", () => {
+			const view = {
+				xMin: 50,
+				xMax: 50,
+				yMin: 50,
+				yMax: 50,
+				width: 1000,
+				height: 500,
+			};
+
+			const result = worldToScreen(50, 50, view);
+			// Degenerate (zero-width) range centers the point instead of NaN.
+			assert.deepEqual(result, { x: 500, y: 250 });
+		});
+
+		it("handles extreme padding (collapsed chart area)", () => {
+			const view = {
+				xMin: 0,
+				xMax: 100,
+				yMin: 0,
+				yMax: 100,
+				width: 100,
+				height: 100,
+				padding: { top: 50, right: 50, bottom: 50, left: 50 },
+			};
+
+			assert.deepEqual(worldToScreen(0, 0, view), { x: 50, y: 50 });
+			assert.deepEqual(worldToScreen(100, 100, view), { x: 50, y: 50 });
+		});
+
+		it("handles NaN and Infinity inputs", () => {
+			const view = {
+				xMin: 0,
+				xMax: 100,
+				yMin: 0,
+				yMax: 100,
+				width: 1000,
+				height: 500,
+			};
+
+			assert.deepEqual(worldToScreen(NaN, 50, view), { x: NaN, y: 250 });
+			assert.deepEqual(worldToScreen(50, NaN, view), { x: 500, y: NaN });
+
+			assert.deepEqual(worldToScreen(Infinity, 50, view), {
+				x: Infinity,
+				y: 250,
+			});
+			assert.deepEqual(worldToScreen(50, -Infinity, view), {
+				x: 500,
+				y: Infinity,
+			});
+		});
+	});
+
+	describe("screenToWorld", () => {
+		it("handles negative screen coordinates correctly", () => {
+			const view = {
+				xMin: -100,
+				xMax: 100,
+				yMin: -100,
+				yMax: 100,
+				width: 1000,
+				height: 500,
+			};
+
+			assert.deepEqual(screenToWorld(-250, -125, view), { x: -150, y: 150 });
+		});
+
+		it("handles negative padding values correctly", () => {
+			const view = {
+				xMin: 0,
+				xMax: 100,
+				yMin: 0,
+				yMax: 100,
+				width: 1000,
+				height: 500,
+				padding: { top: -10, right: -20, bottom: -30, left: -40 },
+			};
+
+			assert.deepEqual(screenToWorld(490, 260, view), { x: 50, y: 50 });
+		});
+
+		it("handles zero width and height views correctly", () => {
+			const view = {
+				xMin: 0,
+				xMax: 100,
+				yMin: 0,
+				yMax: 100,
+				width: 0,
+				height: 0,
+				padding: { top: 0, right: 0, bottom: 0, left: 0 },
+			};
+
+			const result = screenToWorld(50, 50, view);
+			assert.equal(result.x, Infinity);
+			assert.equal(result.y, -Infinity);
+		});
+
+		it("converts correctly without padding", () => {
+			const view = {
+				xMin: 0,
+				xMax: 100,
+				yMin: 0,
+				yMax: 100,
+				width: 1000,
+				height: 500,
+			};
+
+			assert.deepEqual(screenToWorld(0, 500, view), { x: 0, y: 0 });
+			assert.deepEqual(screenToWorld(1000, 0, view), { x: 100, y: 100 });
+			assert.deepEqual(screenToWorld(500, 250, view), { x: 50, y: 50 });
+		});
+
+		it("converts correctly with padding", () => {
+			const view = {
+				xMin: 0,
+				xMax: 100,
+				yMin: 0,
+				yMax: 100,
+				width: 1000,
+				height: 500,
+				padding: { top: 10, right: 20, bottom: 30, left: 40 },
+			};
+
+			assert.deepEqual(screenToWorld(40, 470, view), { x: 0, y: 0 });
+			assert.deepEqual(screenToWorld(980, 10, view), { x: 100, y: 100 });
+			assert.deepEqual(screenToWorld(510, 240, view), { x: 50, y: 50 });
+		});
+
+		it("handles negative coordinate ranges", () => {
+			const view = {
+				xMin: -100,
+				xMax: -50,
+				yMin: -100,
+				yMax: -50,
+				width: 1000,
+				height: 500,
+			};
+
+			assert.deepEqual(screenToWorld(0, 500, view), { x: -100, y: -100 });
+			assert.deepEqual(screenToWorld(1000, 0, view), { x: -50, y: -50 });
+			assert.deepEqual(screenToWorld(500, 250, view), { x: -75, y: -75 });
+		});
+
+		it("handles inverted ranges (max < min)", () => {
+			const view = {
+				xMin: 100,
+				xMax: 0,
+				yMin: 100,
+				yMax: 0,
+				width: 1000,
+				height: 500,
+			};
+
+			assert.deepEqual(screenToWorld(0, 500, view), { x: 100, y: 100 });
+			assert.deepEqual(screenToWorld(1000, 0, view), { x: 0, y: 0 });
+		});
+
+		it("handles zero range (min === max)", () => {
+			const view = {
+				xMin: 50,
+				xMax: 50,
+				yMin: 50,
+				yMax: 50,
+				width: 1000,
+				height: 500,
+			};
+
+			const result = screenToWorld(500, 250, view);
+			assert.equal(result.x, 50);
+			assert.equal(result.y, 50);
+		});
+
+		it("handles extreme padding (collapsed chart area)", () => {
+			const view = {
+				xMin: 0,
+				xMax: 100,
+				yMin: 0,
+				yMax: 100,
+				width: 100,
+				height: 100,
+				padding: { top: 50, right: 50, bottom: 50, left: 50 },
+			};
+
+			const result = screenToWorld(50, 50, view);
+			assert.equal(Number.isNaN(result.x), true);
+			assert.equal(Number.isNaN(result.y), true);
+		});
+
+		it("handles NaN and Infinity inputs", () => {
+			const view = {
+				xMin: 0,
+				xMax: 100,
+				yMin: 0,
+				yMax: 100,
+				width: 1000,
+				height: 500,
+			};
+
+			assert.deepEqual(screenToWorld(NaN, 250, view), { x: NaN, y: 50 });
+			assert.deepEqual(screenToWorld(500, NaN, view), { x: 50, y: NaN });
+
+			assert.deepEqual(screenToWorld(Infinity, 250, view), {
+				x: Infinity,
+				y: 50,
+			});
+			assert.deepEqual(screenToWorld(500, -Infinity, view), {
+				x: 50,
+				y: Infinity,
+			});
+		});
+	});
+
+	describe("reversibility", () => {
+		it("worldToScreen -> screenToWorld", () => {
+			const view = {
+				xMin: -50,
+				xMax: 150,
+				yMin: -10,
+				yMax: 20,
+				width: 800,
+				height: 600,
+				padding: { top: 15, right: 25, bottom: 35, left: 45 },
+			};
+
+			const points = [
+				{ x: 0, y: 0 },
+				{ x: -50, y: -10 },
+				{ x: 150, y: 20 },
+				{ x: 50, y: 5 },
+				{ x: 200, y: 50 },
+			];
+
+			for (const p of points) {
+				const screen = worldToScreen(p.x, p.y, view);
+				const world = screenToWorld(screen.x, screen.y, view);
+
+				near(world.x, p.x);
+				near(world.y, p.y);
+			}
+		});
+
+		it("screenToWorld -> worldToScreen", () => {
+			const view = {
+				xMin: -50,
+				xMax: 150,
+				yMin: -10,
+				yMax: 20,
+				width: 800,
+				height: 600,
+				padding: { top: 15, right: 25, bottom: 35, left: 45 },
+			};
+
+			const points = [
+				{ x: 0, y: 0 },
+				{ x: 45, y: 565 },
+				{ x: 775, y: 15 },
+				{ x: 400, y: 300 },
+				{ x: -100, y: 800 },
+			];
+
+			for (const p of points) {
+				const world = screenToWorld(p.x, p.y, view);
+				const screen = worldToScreen(world.x, world.y, view);
+
+				near(screen.x, p.x);
+				near(screen.y, p.y);
+			}
+		});
+	});
+
+	describe("degenerate dimensions", () => {
+		it("worldToScreen handles zero chart width safely", () => {
+			const view = {
+				xMin: 0,
+				xMax: 100,
+				yMin: 0,
+				yMax: 100,
+				width: 10,
+				height: 500,
+				padding: { top: 0, right: 5, bottom: 0, left: 5 },
+			};
+
+			const result = worldToScreen(50, 50, view);
+			assert.equal(result.x, 5);
+			assert.equal(result.y, 250);
+		});
+
+		it("worldToScreen handles zero chart height safely", () => {
+			const view = {
+				xMin: 0,
+				xMax: 100,
+				yMin: 0,
+				yMax: 100,
+				width: 1000,
+				height: 20,
+				padding: { top: 10, right: 0, bottom: 10, left: 0 },
+			};
+
+			const result = worldToScreen(50, 50, view);
+			assert.equal(result.x, 500);
+			assert.equal(result.y, 10);
+		});
+
+		it("handles zero chart width safely", () => {
+			const view = {
+				xMin: 0,
+				xMax: 100,
+				yMin: 0,
+				yMax: 100,
+				width: 10,
+				height: 500,
+				padding: { top: 0, right: 5, bottom: 0, left: 5 },
+			};
+
+			const result = screenToWorld(5, 250, view);
+			assert.equal(result.x, NaN);
+		});
+
+		it("handles zero chart height safely", () => {
+			const view = {
+				xMin: 0,
+				xMax: 100,
+				yMin: 0,
+				yMax: 100,
+				width: 1000,
+				height: 20,
+				padding: { top: 10, right: 0, bottom: 10, left: 0 },
+			};
+
+			const result = screenToWorld(500, 10, view);
+			assert.equal(result.y, NaN);
+		});
+	});
+});
+
+describe("log axes", () => {
+	const view = {
+		xMin: 1,
+		xMax: 1e4,
+		yMin: 0.01,
+		yMax: 100,
+		width: 500,
+		height: 400,
+		padding: { top: 0, right: 0, bottom: 0, left: 100 },
+		xLog: true,
+		yLog: true,
+	};
+
+	it("places decades evenly", () => {
+		// 4 decades over 400px of chart width.
+		near(worldToScreen(10, 1, view).x, 200);
+		near(worldToScreen(1000, 1, view).x, 400);
+		// y: 4 decades over 400px, 1 is two decades above 0.01.
+		near(worldToScreen(10, 1, view).y, 200);
+	});
+
+	it("round-trips data -> pixel -> data", () => {
+		for (const [x, y] of [
+			[3, 0.05],
+			[42, 7],
+			[9999, 99],
+		]) {
+			const s = worldToScreen(x, y, view);
+			const w = screenToWorld(s.x, s.y, view);
+			near(w.x, x, 8);
+			near(w.y, y, 8);
+		}
+	});
+
+	it("maps non-positive values to NaN", () => {
+		const s = worldToScreen(0, -1, view);
+		assert.equal(s.x, NaN);
+		assert.equal(s.y, NaN);
+	});
+
+	it("only transforms the flagged axis", () => {
+		const mixed = { ...view, yLog: false, yMin: 0, yMax: 100 };
+		const s = worldToScreen(10, 50, mixed);
+		near(s.x, 200);
+		assert.equal(s.y, 200);
+	});
+});
