@@ -3,10 +3,8 @@ import { describe, it } from "node:test";
 import { near } from "../../__tests__/assertions.js";
 
 import {
-	cssToRgbaWithAlpha,
+	cssToRgba,
 	hexToRgb,
-	hexToRgba,
-	hexToRgbaWithAlpha,
 	lchToRgb,
 	rgbToHex,
 	rgbToLch,
@@ -114,49 +112,6 @@ describe("colors", () => {
 
 			// @ts-expect-error testing runtime invalid type
 			assert.deepEqual(hexToRgb({}), { r: 0, g: 0, b: 0 });
-		});
-	});
-
-	describe("hexToRgba", () => {
-		it("should correctly convert valid hex strings", () => {
-			assert.deepEqual(hexToRgba("#000000"), [0, 0, 0]);
-			assert.deepEqual(hexToRgba("#ffffff"), [1, 1, 1]);
-			assert.deepEqual(hexToRgba("#ff0000"), [1, 0, 0]);
-			assert.deepEqual(hexToRgba("#00ff00"), [0, 1, 0]);
-			assert.deepEqual(hexToRgba("#0000ff"), [0, 0, 1]);
-
-			// Test some arbitrary colors
-			const [r, g, b] = hexToRgba("#804020");
-			near(r, 128 / 255, 3);
-			near(g, 64 / 255, 3);
-			near(b, 32 / 255, 3);
-		});
-
-		it("should handle invalid hex strings safely", () => {
-			// Missing #
-			assert.deepEqual(hexToRgba("ffffff"), [0, 0, 0]);
-			assert.deepEqual(hexToRgba("invalid"), [0, 0, 0]);
-
-			// Incorrect length
-			assert.deepEqual(hexToRgba("#ffffffff"), [0, 0, 0]);
-			assert.deepEqual(hexToRgba("#zzz"), [0, 0, 0]);
-
-			// Invalid characters resulting in NaN
-			assert.deepEqual(hexToRgba("#zzxxxx"), [0, 0, 0]);
-		});
-
-		it("should handle invalid types at runtime", () => {
-			// @ts-expect-error testing runtime invalid type
-			assert.deepEqual(hexToRgba(null), [0, 0, 0]);
-
-			// @ts-expect-error testing runtime invalid type
-			assert.deepEqual(hexToRgba(undefined), [0, 0, 0]);
-
-			// @ts-expect-error testing runtime invalid type
-			assert.deepEqual(hexToRgba(123), [0, 0, 0]);
-
-			// @ts-expect-error testing runtime invalid type
-			assert.deepEqual(hexToRgba({}), [0, 0, 0]);
 		});
 	});
 
@@ -357,49 +312,20 @@ describe("colors", () => {
 			assert.ok(h < 360);
 		});
 	});
-
-	describe("hexToRgbaWithAlpha", () => {
-		it("appends the alpha to the normalised hex channels", () => {
-			assert.deepEqual(hexToRgbaWithAlpha("#FF0000", 0.5), [1, 0, 0, 0.5]);
-			assert.deepEqual(hexToRgbaWithAlpha("#00FF00", 0.25), [0, 1, 0, 0.25]);
-		});
-
-		it("defaults alpha to 1", () => {
-			assert.deepEqual(hexToRgbaWithAlpha("#0000FF"), [0, 0, 1, 1]);
-		});
-
-		it("falls back to opaque black for invalid hex, preserving the alpha argument", () => {
-			assert.deepEqual(hexToRgbaWithAlpha("not-a-color", 0.7), [0, 0, 0, 0.7]);
-		});
-
-		it("supports #rgb shorthand", () => {
-			assert.deepEqual(hexToRgbaWithAlpha("#0f0", 0.4), [0, 1, 0, 0.4]);
-		});
-	});
 });
 
-describe("cssToRgbaWithAlpha", () => {
-	it("parses hex colors with the given alpha", () => {
-		assert.deepEqual(cssToRgbaWithAlpha("#ff0000", 0.5), [1, 0, 0, 0.5]);
+describe("cssToRgba", () => {
+	it("reads hex colours, long and short", () => {
+		assert.deepEqual(cssToRgba("#ff0033"), [1, 0, 0.2, 1]);
+		assert.deepEqual(cssToRgba("#F03", 0.4), [1, 0, 0.2, 0.4]);
 	});
 
-	it("parses rgba() colors, preferring their own alpha", () => {
-		assert.deepEqual(
-			cssToRgbaWithAlpha("rgba(255,255,255,0.93)"),
-			[1, 1, 1, 0.93],
-		);
+	it("reads rgb() and rgba(), whose own opacity wins", () => {
+		assert.deepEqual(cssToRgba("rgb(255, 0, 51)", 0.4), [1, 0, 0.2, 0.4]);
+		assert.deepEqual(cssToRgba("rgba(255,0,51,0.9)", 0.4), [1, 0, 0.2, 0.9]);
 	});
 
-	it("parses rgb() colors with the fallback alpha", () => {
-		assert.deepEqual(cssToRgbaWithAlpha("rgb(0, 128, 255)", 1), [
-			0,
-			128 / 255,
-			1,
-			1,
-		]);
-	});
-
-	it("falls back to opaque black on unparseable input", () => {
-		assert.deepEqual(cssToRgbaWithAlpha("papayawhip"), [0, 0, 0, 1]);
+	it("takes anything else for black", () => {
+		assert.deepEqual(cssToRgba("tomato", 0.4), [0, 0, 0, 0.4]);
 	});
 });

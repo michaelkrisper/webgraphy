@@ -23,7 +23,7 @@ import {
 } from "../icons/iconData.js";
 import { graphStore, withHistory } from "../store/graphStore.js";
 import { THEME_CYCLE } from "../themes.js";
-import { DEFAULT_X_AXIS_ID } from "../utils/axisCalculations.js";
+import { DEFAULT_X_AXIS_ID } from "../utils/axisId.js";
 import { SHORTCUTS, shortcutHint } from "../utils/shortcuts.js";
 import { releaseVersion } from "../utils/version.js";
 import { APP_VERSION } from "../version.js";

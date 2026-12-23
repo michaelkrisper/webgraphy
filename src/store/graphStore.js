@@ -16,7 +16,8 @@ import { persistence } from "../services/persistence.js";
  *   YAxisConfig,
  * } from "../services/persistence.js"
  */
-import { AXIS_EPSILON, DEFAULT_X_AXIS_ID } from "../utils/axisCalculations.js";
+import { AXIS_EPSILON } from "../utils/axisCalculations.js";
+import { DEFAULT_X_AXIS_ID } from "../utils/axisId.js";
 import { logSafeRange, positiveBounds } from "../utils/axisScale.js";
 /** @import { AxisScale } from "../utils/axisScale.js" */
 import { getColumnIndex, xModeFor } from "../utils/columns.js";

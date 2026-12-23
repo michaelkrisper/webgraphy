@@ -18,7 +18,7 @@ import {
 import { buildStatsRows } from "../chart/measure/visibleStats.js";
 import { X } from "../icons/iconData.js";
 import { graphStore } from "../store/graphStore.js";
-import { getAxisById } from "../utils/axisCalculations.js";
+import { getAxisById } from "../utils/axisId.js";
 import { formatCount } from "../utils/displayFormat.js";
 import { SHORTCUTS, shortcutHint } from "../utils/shortcuts.js";
 import { surfaceOf } from "./chartInput.js";

@@ -10,7 +10,7 @@
  */
 import { findFirstGE, findLastLE } from "../../utils/binarySearch.js";
 import { buildSeriesMetadata } from "../crosshair/seriesMetadata.js";
-import { getOrComputeMonotonicity } from "../seriesPrep.js";
+import { isSorted } from "../runs.js";
 
 /**
  * @typedef {object} ColumnStats
@@ -20,9 +20,6 @@ import { getOrComputeMonotonicity } from "../seriesPrep.js";
  * @property {number} mean
  * @property {number} std Sample standard deviation (n − 1); 0 for a single sample.
  */
-
-/** @type {WeakMap<Float32Array, boolean>} */
-const xSortedCache = new WeakMap();
 
 /**
  * n/min/max/mean/std of `yData + refY` over the samples with x in
@@ -68,10 +65,9 @@ export function visibleColumnStats(
 	};
 
 	const len = Math.min(xData.length, yData.length);
-	if (getOrComputeMonotonicity(xData, xSortedCache)) {
-		const start = findFirstGE(xData, xMin, refX, -1);
-		const end = Math.min(findLastLE(xData, xMax, refX, -1), len - 1);
-		if (start === -1 || end === -1) return null;
+	if (isSorted(xData)) {
+		const start = findFirstGE(xData, xMin, refX);
+		const end = Math.min(findLastLE(xData, xMax, refX), len - 1);
 		for (let j = start; j <= end; j++) add(yData[j]);
 	} else {
 		for (let j = 0; j < len; j++) {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { logBucketIndex, m4ByXFloat32 } from "../../utils/decimation.js";
+import { decimate, logBucketIndex } from "../../utils/decimation.js";
 import {
 	buildPlotDataTable,
 	formatTableValue,
@@ -84,13 +84,15 @@ describe("buildPlotDataTable", () => {
 	it("emits the same points the renderer decimates", () => {
 		const ds = makeDataset();
 		const [table] = buildPlotDataTable({ series, datasets: [ds], xAxes });
-		const { x, y } = m4ByXFloat32(
+		const { x, y } = decimate(
 			ds.data[0].data,
 			ds.data[1].data,
+			[0, POINTS],
 			0,
 			0,
 			1000,
 			1000 / Math.floor((MAX_TABLE_ROWS - 2) / 4),
+			false,
 		);
 		assert.equal(table.rows.length, Math.min(x.length, MAX_TABLE_ROWS));
 		assert.deepEqual(table.rows[0], { x: x[0], y: y[0] });

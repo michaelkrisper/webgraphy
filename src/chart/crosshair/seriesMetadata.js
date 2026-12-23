@@ -6,10 +6,7 @@
  *   YAxisConfig,
  * } from "../../services/persistence.js"
  */
-import {
-	DEFAULT_X_AXIS_ID,
-	getAxisById,
-} from "../../utils/axisCalculations.js";
+import { DEFAULT_X_AXIS_ID, getAxisById } from "../../utils/axisId.js";
 import { getColumnIndex } from "../../utils/columns.js";
 /** @import { SeriesMetadata } from "./types.js" */
 

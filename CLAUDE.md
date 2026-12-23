@@ -60,13 +60,13 @@ Session files (`.webgraphy`, format in `services/sessionFormat.js`, saving and o
 Everything on screen inside the plot — series, grid, spines, ticks, **and all text** — is WebGL2 drawn in the render worker through `OffscreenCanvas`; there is no other path. Without WebGL2 `ui/chart.js` explains itself instead.
 
 - `chart/renderer.js` is the page's side: `setScene` (layout, theme, size), `setSeries`, `draw(ranges)`. It sends each column once, identified by `Float32Array` identity; the worker drops columns the last `series` message did not mention, so never assume it still has them.
-- The worker builds the whole scene itself (`frameScene.js`: ticks, overlay geometry, labels) from the `SceneContext` (`chartLayout.js`) and the ranges of the frame message. A frame costs the page one small `postMessage`.
-- `rendererCore.js` drives three GLSL ES 3.00 program pairs from `rendererShaders.js`: `MAIN` (point sprites + screen-space overlay), `LINE` (instanced triangle-capsule series lines), `LABEL` (textured atlas quads). `GLStateCache.js` caches uniforms/attribs/divisors across programs.
+- For each frame the worker turns the `SceneContext` (`chartLayout.js`) and the ranges of the frame message into plain shapes and labels in CSS pixels (`scene.js`, pure), and `glRenderer.js` draws those and the series. A frame costs the page one small `postMessage`.
+- `glRenderer.js` calls WebGL directly: one vertex array per program, fixed attribute locations, GLSL ES 3.00 in `shaders.js`. `labelPainter.js` packs rasterised text into a shared texture.
 - Series lines are never drawn with native `gl.LINES`/`LINE_STRIP` (driver line width caps at 1px on ANGLE/D3D and core profiles). Each segment is an instanced quad expanded in the vertex shader from `gl_VertexID` + per-instance endpoints read straight from the column buffers (4-byte stride/offset trick), shaded with a capsule SDF for AA, real widths, round joins, and dashes. Only 1px overlay primitives (grid/spines/ticks) still use native LINES.
-- Text: `buildLabels.js` computes the per-frame label list (pure, testable); `labelAtlas.js` shelf-packs rasterised runs into a shared texture and overflow resets the atlas wholesale.
-- Decimation is **M4** (`utils/decimation.js`): pixel-anchored buckets plus an octave-merge pyramid, cached per series in `decimationCache.js`. A log x axis uses log-uniform buckets (`m4ByLogXFloat32`, widths in decades; x <= 0 never emitted), and the cache keeps separate linear/log slots per x column since their levels would collide.
-- **Context loss / DPR**: the worker cancels `webglcontextlost` (`contextLoss.js`) and rebuilds the core from its last inputs on restore. The canvas follows the exact `device-pixel-content-box` size (`ui/plot.js`), not `round(css * devicePixelRatio)`.
-- Layout math is in pure, individually-tested modules (`chartLayout`, `ranges`, `autoScale`, `buildXAxisLayout`, `axisGutters`, `seriesPrep`, `overlayGeometry`, etc.). Prefer adding/adjusting these over inlining logic into the UI.
+- The parts of a series without gaps are flat `[start, count, ...]` arrays, "runs" (`runs.js`).
+- Decimation is **M4** (`decimate` in `utils/decimation.js`): the first, lowest, highest and last sample of each bucket, on a grid fixed to the data so nothing flickers while panning. Results are kept per series in `levels.js`; coarser levels are made from finer ones. On a log x axis bucket widths are in decades and x <= 0 is left out.
+- **Context loss / DPR**: the worker cancels `webglcontextlost` and builds a new renderer from its last inputs on restore. The canvas follows the exact `device-pixel-content-box` size (`ui/plot.js`), not `round(css * devicePixelRatio)`.
+- Layout math is in pure, individually-tested modules (`chartLayout`, `scene`, `ranges`, `autoScale`). Prefer adjusting these over inlining logic into the UI.
 
 ### Interface — `src/ui/`
 

@@ -75,41 +75,37 @@ function zone(kind, axis, style, onTitle) {
 }
 
 const zones = view(() => {
-	const { padding, width, xAxes, yAxes, ...layout } = plotLayout();
+	const { padding, xAxes, yAxes, xRows, yStrips } = plotLayout();
 	return el(
 		"div",
 		null,
-		xAxes.map((axis, i) => {
-			const { height, cumulativeOffset, titleBottom } = layout.xRows[i];
+		xAxes.map((axis) => {
+			const { top, height, titleY } = xRows[axis.id];
 			return zone(
 				"x",
 				axis,
 				{
 					left: `${padding.left}px`,
 					right: `${padding.right}px`,
-					bottom: `${padding.bottom - cumulativeOffset - height}px`,
+					bottom: `${padding.bottom - top - height}px`,
 					height: `${height}px`,
 				},
-				(event) => event.offsetY >= titleBottom - X_TITLE_PX,
+				(event) => event.offsetY >= titleY - X_TITLE_PX,
 			);
 		}),
 		yAxes.map((axis) => {
-			const { total } = layout.gutters[axis.id];
+			const { left, width } = yStrips[axis.id];
 			const isLeft = axis.position === "left";
 			return zone(
 				"y",
 				axis,
 				{
-					left: `${
-						isLeft
-							? padding.left - layout.leftOffsets[axis.id] - total
-							: width - padding.right + layout.rightOffsets[axis.id]
-					}px`,
-					width: `${total}px`,
+					left: `${left}px`,
+					width: `${width}px`,
 					top: `${padding.top}px`,
 					bottom: `${padding.bottom}px`,
 				},
-				(event) => (isLeft ? event.offsetX : total - event.offsetX) <= Y_TITLE_PX,
+				(event) => (isLeft ? event.offsetX : width - event.offsetX) <= Y_TITLE_PX,
 			);
 		}),
 	);
@@ -167,8 +163,7 @@ function rename(source, kind, id, title) {
 function titlePlace(kind, id, left, top, zoneWidth) {
 	const { xRows, leftAxes, padding, chartHeight, width } = plotLayout();
 	if (kind === "x") {
-		const row = xRows.find((x) => x.id === id);
-		return { top: `${top + (row?.titleBottom ?? 0) - 13}px` };
+		return { top: `${top + xRows[id].titleY - 13}px` };
 	}
 	const isLeft = leftAxes.some((axis) => axis.id === id);
 	return {

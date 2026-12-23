@@ -6,11 +6,11 @@
  *   XAxisConfig,
  * } from "../services/persistence.js"
  */
-import { getAxisById } from "../utils/axisCalculations.js";
+import { getAxisById } from "../utils/axisId.js";
 import { isLogAxis } from "../utils/axisScale.js";
 import { getColumnIndex } from "../utils/columns.js";
 import { escapeTextCell, makeCellFormatter } from "../utils/csv-export.js";
-import { m4ByLogXFloat32, m4ByXFloat32 } from "../utils/decimation.js";
+import { decimate } from "../utils/decimation.js";
 import { formatReading } from "../utils/displayFormat.js";
 import { formatFullDate } from "../utils/time.js";
 
@@ -26,8 +26,7 @@ import { formatFullDate } from "../utils/time.js";
  * - **Viewport, not whole dataset.** The rows cover the announced axis range,
  *   which is what the chart is showing and is orders of magnitude smaller
  *   than a column that routinely holds a million points.
- * - **The renderer's own decimation.** `m4ByXFloat32` (`m4ByLogXFloat32` on
- *   a log x axis, buckets uniform in log10(x)) is the function the renderer's
+ * - **The renderer's own decimation.** `decimate` is the function the renderer's
  *   decimation cache calls, so the rows are the extrema the line is actually
  *   drawn through rather than a second sampling path that can drift away
  *   from the picture.
@@ -99,13 +98,15 @@ export function buildPlotDataTable({ series, datasets, xAxes }) {
 			: xAxis.max - xAxis.min;
 		if (!Number.isFinite(span) || span <= 0) continue;
 
-		const { x, y } = (log ? m4ByLogXFloat32 : m4ByXFloat32)(
+		const { x, y } = decimate(
 			xCol.data,
 			yCol.data,
+			[0, ds.rowCount],
 			xCol.refPoint,
 			xAxis.min,
 			xAxis.max,
 			span / BUCKETS,
+			log,
 		);
 
 		/** @type {PlotTableRow[]} */

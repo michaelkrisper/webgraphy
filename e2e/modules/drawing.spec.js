@@ -10,9 +10,9 @@ import { expect, test as base } from "./blank.js";
 const test = base.extend({
 	page: async ({ page }, use) => {
 		await page.evaluate(async () => {
-			const { RendererCore } = await import("/src/chart/rendererCore.js");
+			const { GlRenderer } = await import("/src/chart/glRenderer.js");
 			const canvas = new OffscreenCanvas(120, 100);
-			const core = RendererCore.create(canvas, (reason) => {
+			const renderer = GlRenderer.create(canvas, (reason) => {
 				throw new Error(reason);
 			});
 			const column = (data) =>
@@ -24,59 +24,61 @@ const test = base.extend({
 				x = {},
 				y = {},
 				labels = [],
-				overlay = [[], []],
+				shapes = [],
 				dpr = 1,
-				interacting = false,
+				moving = false,
 				highlight = null,
 				keep = false,
 			}) => {
 				canvas.width = 120 * dpr;
 				canvas.height = 100 * dpr;
-				core.setViewport({
-					width: 120,
-					height: 100,
-					padding: { top: 10, right: 10, bottom: 10, left: 10 },
-					dpr,
-				});
-				core.setPlotBg([1, 1, 1]);
-				core.setOverlay(
-					new Float32Array(overlay[0]),
-					overlay[0].length,
-					overlay[1],
-				);
-				core.setLabels(
-					labels.map((label) => ({
-						color: "#000",
-						font: "bold 20px sans-serif",
-						align: "left",
-						baseline: "alphabetic",
-						...label,
-					})),
-				);
 				if (!keep)
-					core.setSeries(
+					renderer.setSeries(
 						series.map(({ at, ...s }, i) => ({
 							id: `s${i}`,
 							xAxisId: "axis-1",
 							yAxisId: "axis-1",
-							hidden: false,
 							xRef: 0,
 							yRef: 0,
 							lineStyle: "solid",
 							pointStyle: "none",
 							lineWidth: 1,
-							lineColorRgba: [0, 0, 0, 1],
-							pointColorRgba: [0, 0, 0, 1],
+							lineColor: "#000",
+							pointColor: "#000",
 							...s,
-							xData: column(at[0]),
-							yData: column(at[1]),
+							x: column(at[0]),
+							y: column(at[1]),
 						})),
 					);
-				core.setInteracting(interacting);
-				core.setHighlight(highlight);
-				core.drawFrame(
+				renderer.draw(
+					{
+						width: 120,
+						height: 100,
+						padding: { top: 10, right: 10, bottom: 10, left: 10 },
+						dpr,
+						theme: { plotBg: "#ffffff", fontFamily: "sans-serif" },
+					},
+					{
+						shapes: shapes.map((shape) => ({
+							color: "#000",
+							opacity: 1,
+							width: 1,
+							...shape,
+						})),
+						labels: labels.map(({ text, ...label }) => ({
+							parts: [{ text, color: "#000" }],
+							size: 20,
+							bold: true,
+							align: "left",
+							baseline: "alphabetic",
+							turn: 0,
+							...label,
+						})),
+					},
 					[{ id: "axis-1", min: 0, max: 100, ...x }],
 					[{ id: "axis-1", min: 0, max: 80, ...y }],
+					moving,
+					highlight,
 				);
 				const { width, height } = canvas;
 				const copy = new OffscreenCanvas(width, height).getContext("2d");
@@ -233,19 +235,14 @@ test.describe("lines", () => {
 		expect(got).toEqual([10, 49, between(59, 60), 49]);
 	});
 
-	test("are drawn in order, without hidden ones and lost axes", async ({
+	test("are drawn in order, without those that have no axis", async ({
 		page,
 	}) => {
 		const got = await page.evaluate(() => {
-			const red = { ...level, lineColorRgba: [1, 0, 0, 1], lineWidth: 5 };
-			const green = { ...level, lineColorRgba: [0, 1, 0, 1] };
+			const red = { ...level, lineColor: "#f00", lineWidth: 5 };
+			const green = { ...level, lineColor: "#0f0" };
 			draw({
-				series: [
-					red,
-					green,
-					{ ...level, hidden: true },
-					{ ...level, yAxisId: "axis-7" },
-				],
+				series: [red, green, { ...level, yAxisId: "axis-7" }],
 			});
 			return [pixel(60, 49), pixel(60, 47)];
 		});
@@ -267,7 +264,7 @@ test.describe("markers", () => {
 							at: [[50], [40]],
 							pointStyle,
 							lineStyle: "none",
-							pointColorRgba: [1, 0, 0, 1],
+							pointColor: "#f00",
 						},
 					],
 				});
@@ -397,9 +394,9 @@ test.describe("many samples", () => {
 	test("keep every extreme, at rest and in motion", async ({ page }) => {
 		const got = await page.evaluate((spiky) => {
 			const at = eval(spiky)(100_000, (t) => t * 100);
-			return [false, true].flatMap((interacting) =>
+			return [false, true].flatMap((moving) =>
 				["none", "square"].map((pointStyle) => {
-					draw({ series: [{ at, pointStyle }], interacting });
+					draw({ series: [{ at, pointStyle }], moving });
 					const band = down(30);
 					return [band[0][0], band.at(-1)[1], down(60)[0][0]];
 				}),
@@ -469,14 +466,10 @@ test("a series given new data draws the new data", async ({ page }) => {
 
 test("grid and surfaces may cover the margin, too", async ({ page }) => {
 	const got = await page.evaluate(() => {
-		const group = { rgba: [0, 0, 0, 1], width: 1 };
 		draw({
-			overlay: [
-				[0, 5.5, 120, 5.5, 0, 90, 10, 90, 0, 100],
-				[
-					{ ...group, topology: "LINES", offset: 0, count: 2 },
-					{ ...group, topology: "TRIANGLES", offset: 2, count: 3 },
-				],
+			shapes: [
+				{ filled: false, points: [0, 5.5, 120, 5.5] },
+				{ filled: true, points: [0, 90, 10, 90, 0, 100] },
 			],
 		});
 		return [across(5), down(1), down(50)];
@@ -515,8 +508,8 @@ test.describe("labels", () => {
 
 	test("turn by a quarter for the y axes", async ({ page }) => {
 		const flat = await drawn(page, [{ text: "HHH", x: 60, y: 50 }]);
-		const up = await drawn(page, [{ text: "HHH", x: 60, y: 80, rot: -1 }]);
-		const down = await drawn(page, [{ text: "HHH", x: 60, y: 20, rot: 1 }]);
+		const up = await drawn(page, [{ text: "HHH", x: 60, y: 80, turn: -1 }]);
+		const down = await drawn(page, [{ text: "HHH", x: 60, y: 20, turn: 1 }]);
 		const size = ([l, t, r, b]) => [r - l, b - t];
 		expect(size(up)).toEqual(size(flat).reverse());
 		expect(size(down)).toEqual(size(flat).reverse());
@@ -531,48 +524,26 @@ test.describe("labels", () => {
 			expect(two[side] / 2 - one[side]).toEqual(between(-1.5, 1.5));
 	});
 
-	test("mix colours and carry a background with a mark", async ({ page }) => {
+	test("mix colours", async ({ page }) => {
 		const colors = await page.evaluate(() => {
 			draw({
 				labels: [
 					{
-						text: "",
 						x: 20,
 						y: 30,
-						segments: [
+						parts: [
 							{ text: "H", color: "#f00" },
 							{ text: "H", color: "#00f" },
 						],
-					},
-					{
-						text: " ",
-						x: 60,
-						y: 70,
-						bg: "#0f0",
-						tick: { x: 50, color: "#f0f" },
 					},
 				],
 			});
 			const seen = new Set();
 			for (let y = 0; y < 100; y++)
 				for (let x = 0; x < 120; x++) seen.add(pixel(x, y).join());
-			return [
-				["255,0,0", "0,0,255"].every((color) => seen.has(color)),
-				pixel(61, 65),
-				pixel(50, 65),
-			];
+			return [["255,0,0", "0,0,255"].every((color) => seen.has(color))];
 		});
-		expect(colors).toEqual([true, [0, 255, 0], [255, 0, 255]]);
-	});
-
-	test("of one row do not run into each other", async ({ page }) => {
-		const row = (cullGroup) => [
-			{ text: "HH", x: 20, y: 50, cullGroup },
-			{ text: "HH", x: 35, y: 50, cullGroup },
-		];
-		const alone = await drawn(page, row("days").slice(0, 1));
-		expect(await drawn(page, row("days"))).toEqual(alone);
-		expect(await drawn(page, row())).not.toEqual(alone);
+		expect(colors).toEqual([true]);
 	});
 
 	test("are right when more were drawn than fit into the texture", async ({
@@ -586,7 +557,7 @@ test.describe("labels", () => {
 				draw({
 					labels: Array.from({ length: 40 }, (_, i) => ({
 						text: `${frame} times ${i}`,
-						font: "bold 40px sans-serif",
+						size: 40,
 						x: 0,
 						y: 50,
 					})),
@@ -600,13 +571,13 @@ test.describe("labels", () => {
 
 test("says why it cannot draw", async ({ page }) => {
 	const reasons = await page.evaluate(async () => {
-		const { RendererCore } = await import("/src/chart/rendererCore.js");
+		const { GlRenderer } = await import("/src/chart/glRenderer.js");
 		const reasons = [];
 		const taken = new OffscreenCanvas(1, 1);
 		taken.getContext("2d");
-		RendererCore.create(taken, (reason) => reasons.push(reason));
-		WebGL2RenderingContext.prototype.getShaderParameter = () => false;
-		RendererCore.create(new OffscreenCanvas(1, 1), (reason) =>
+		GlRenderer.create(taken, (reason) => reasons.push(reason));
+		WebGL2RenderingContext.prototype.getProgramParameter = () => false;
+		GlRenderer.create(new OffscreenCanvas(1, 1), (reason) =>
 			reasons.push(reason),
 		);
 		return reasons;

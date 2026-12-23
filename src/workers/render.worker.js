@@ -1,215 +1,137 @@
 /// <reference lib="webworker" />
 
-/**
- * Render worker: owns the WebGL2 context of the plot canvas and draws it off
- * the main thread (M4 decimation, buffer uploads, series, grid, labels).
- *
- * The host describes the scene (size, theme, axes) and the series when they
- * change; a frame then is only the current axis ranges. Column data arrives
- * once per array (`xColId`/`yColId`) and is kept here until a series message
- * no longer refers to it; the host mirrors that, so both agree on what has to
- * be sent again.
- *
- * Whatever arrives between two frames is drawn once, in its latest state.
- *
- * On WebGL context loss drawing stops; on restore the core is rebuilt from its
- * last inputs, including the columns still held here, and drawn again.
- *
- * The only message back is a `failure` when the core cannot be built (no
- * WebGL2, shaders rejected), so the host can explain the blank plot.
+/*
+ * Draws the plot, off the page's thread. The page describes the scene (size,
+ * theme, axes) and the series when they change; a frame is then only the
+ * ranges of the axes. Whatever arrives between two frames is drawn once.
  */
 
-import { sizeCanvasToViewport } from "../chart/canvasSize.js";
-import { watchContextLoss } from "../chart/contextLoss.js";
-import {
-	buildFrameScene,
-	createFrameSceneCaches,
-} from "../chart/frameScene.js";
-/** @import { SceneContext } from "../chart/frameScene.js" */
-/** @import { RenderFailure } from "../chart/renderFailure.js" */
-import { RendererCore } from "../chart/rendererCore.js";
-/**
- * @import {
- *   RenderAxis,
- *   RendererSeriesInput,
- * } from "../chart/rendererCore.js"
- */
-import { hexToRgba } from "../utils/colors.js";
+import { GlRenderer } from "../chart/glRenderer.js";
+import { buildScene } from "../chart/scene.js";
 import { setDisplayLocale } from "../utils/displayFormat.js";
+import { textMeasure } from "../utils/measureText.js";
+
+/** @import { RenderFailure, RenderSeries } from "../chart/glRenderer.js" */
+/** @import { AxisRange, SceneContext } from "../chart/scene.js" */
 
 /**
- * @typedef {object} WorkerSeriesMsgOwn
- * @property {number} xColId
- * @property {number} yColId
- * @property {Float32Array} [xData] Present only when the worker does not hold this column yet.
- * @property {Float32Array} [yData]
- */
-
-/**
- * @typedef {Omit<RendererSeriesInput, "xData" | "yData"> & WorkerSeriesMsgOwn} WorkerSeriesMsg
- */
-
-/**
- * @typedef {object} FrameMsg
- * @property {"frame"} t
- * @property {RenderAxis[]} xAxes
- * @property {RenderAxis[]} yAxes
- * @property {boolean} interacting
+ * @typedef {object} Frame
+ * @property {AxisRange[]} xRanges
+ * @property {AxisRange[]} yRanges
+ * @property {boolean} moving
  * @property {string | null} highlight
  */
 
 /**
+ * A series whose columns are numbers. Each column is sent once and kept until
+ * no series mentions it any more.
+ * @typedef {Omit<RenderSeries, "x" | "y"> & { x: number, y: number }} SentSeries
+ */
+
+/**
  * @typedef {(
- *   | { t: "init"; canvas: OffscreenCanvas; locale: string }
- *   | { t: "scene"; ctx: SceneContext }
- *   | { t: "series"; list: WorkerSeriesMsg[] }
- *   | FrameMsg
- *   | { t: "simulateContextLoss"; restore: boolean }
- * )} RenderWorkerRequest
+ *   | { type: "init", canvas: OffscreenCanvas, locale: string }
+ *   | { type: "scene", context: SceneContext }
+ *   | { type: "series", series: SentSeries[], columns: Map<number, Float32Array> }
+ *   | { type: "frame", frame: Frame }
+ *   | { type: "simulateContextLoss", restore: boolean }
+ * )} RenderRequest
  */
 
-/**
- * @typedef {object} RenderWorkerResponse
- * @property {"failure"} t
- * @property {RenderFailure} reason
- */
-
-/**
- * @param {RenderFailure} reason
- * @returns {void}
- */
-function reportFailure(reason) {
-	/** @type {RenderWorkerResponse} */
-	const msg = { t: "failure", reason };
-	self.postMessage(msg);
-}
-
-/** @type {OffscreenCanvas | null} */
-let canvas = null;
-/** @type {RendererCore | null} */
-let core = null;
+/** @type {OffscreenCanvas} */
+let canvas;
+/** Null as long as nothing can be drawn. @type {GlRenderer | null} */
+let renderer = null;
 /** @type {Map<number, Float32Array>} */
 const columns = new Map();
-// While lost, `core` keeps receiving inputs so it can be restored from them.
-let contextLost = false;
-/** @type {(() => void) | null} */
-let unwatchContext = null;
-/** @type {WEBGL_lose_context | null} */
-let loseContextExt = null;
-/** @type {SceneContext | null} */
-let scene = null;
-const sceneCaches = createFrameSceneCaches();
-/** @type {FrameMsg | null} */
-let frame = null;
+/** @type {RenderSeries[]} */
+let series = [];
+/** @type {SceneContext | undefined} */
+let context;
+/** @type {Frame | undefined} */
+let frame;
+
+function start() {
+	renderer = GlRenderer.create(canvas, (/** @type {RenderFailure} */ failure) =>
+		self.postMessage(failure),
+	);
+	renderer?.setSeries(series);
+	schedule();
+}
 
 /**
- * A worker rAF is not guaranteed to arrive: before the OffscreenCanvas has a
- * compositor frame sink (a cold GPU process on first load) one can stay
- * pending indefinitely, which would block every later draw. So each draw is
- * armed with both rAF and a timeout; whichever fires first cancels the other.
+ * On a cold start the browser may not run an animation frame here for a long
+ * time, so a timer stands in for it.
  */
 const FRAME_FALLBACK_MS = 100;
-let raf = 0;
-/** @type {ReturnType<typeof setTimeout> | undefined} */
-let timer;
+let animationFrame = 0;
+let timer = 0;
 
-/** @returns {void} */
-function scheduleDraw() {
-	if (timer !== undefined || !scene || !frame || contextLost) return;
-	raf = requestAnimationFrame(draw);
+function schedule() {
+	if (timer) return;
+	animationFrame = requestAnimationFrame(draw);
 	timer = setTimeout(draw, FRAME_FALLBACK_MS);
 }
 
-/** @returns {void} */
 function draw() {
-	cancelAnimationFrame(raf);
+	cancelAnimationFrame(animationFrame);
 	clearTimeout(timer);
-	// First, so a draw that throws does not block the next one.
-	timer = undefined;
-	if (!core || !scene || !frame || contextLost) return;
-	const { xAxes, yAxes, interacting, highlight } = frame;
-	const { overlay, labels } = buildFrameScene(scene, xAxes, yAxes, sceneCaches);
-	core.setOverlay(overlay.packed, overlay.packedLen, overlay.groups);
-	core.setLabels(labels);
-	core.setInteracting(interacting);
-	core.setHighlight(highlight);
-	core.drawFrame(xAxes, yAxes);
+	timer = 0;
+	if (!renderer || !context || !frame) return;
+	const { xRanges, yRanges, moving, highlight } = frame;
+	const measure = textMeasure(context.theme.fontFamily);
+	const scene = buildScene(context, xRanges, yRanges, measure);
+	renderer.draw(context, scene, xRanges, yRanges, moving, highlight);
 }
 
-/**
- * @param {OffscreenCanvas} target
- * @returns {void}
- */
-function init(target) {
-	unwatchContext?.();
-	canvas = target;
-	contextLost = false;
-	loseContextExt = null;
-	scene = null;
-	frame = null;
-	unwatchContext = watchContextLoss(target, {
-		lost: () => {
-			contextLost = true;
-		},
-		restored: () => {
-			contextLost = false;
-			if (core) core = RendererCore.restore(target, core, reportFailure);
-			scheduleDraw();
-		},
-	});
-	core = RendererCore.create(target, reportFailure);
-}
+/** @type {WEBGL_lose_context | null | undefined} */
+let contextLoss;
 
-/**
- * @param {WorkerSeriesMsg[]} list
- * @returns {void}
- */
-function applySeries(list) {
-	/** @type {RendererSeriesInput[]} */
-	const resolved = [];
-	/** @type {Set<number>} */
-	const keep = new Set();
-	for (const { xColId, yColId, xData, yData, ...series } of list) {
-		if (xData) columns.set(xColId, xData);
-		if (yData) columns.set(yColId, yData);
-		keep.add(xColId).add(yColId);
-		const x = columns.get(xColId);
-		const y = columns.get(yColId);
-		if (x && y) resolved.push({ ...series, xData: x, yData: y });
-	}
-	for (const id of columns.keys()) if (!keep.has(id)) columns.delete(id);
-	// Also frees the GPU buffers of the columns dropped above.
-	core?.setSeries(resolved);
-}
-
-self.onmessage = (
-	/** @type {MessageEvent<RenderWorkerRequest>} */ { data: msg },
-) => {
-	switch (msg.t) {
+self.onmessage = (/** @type {MessageEvent<RenderRequest>} */ { data }) => {
+	switch (data.type) {
 		case "init":
-			setDisplayLocale(msg.locale);
-			init(msg.canvas);
+			setDisplayLocale(data.locale);
+			canvas = data.canvas;
+			canvas.addEventListener("webglcontextlost", (event) => {
+				// Otherwise the browser would not restore it.
+				event.preventDefault();
+				renderer = null;
+			});
+			canvas.addEventListener("webglcontextrestored", start);
+			start();
 			return;
 		case "scene":
-			scene = msg.ctx;
-			if (canvas) sizeCanvasToViewport(canvas, scene);
-			core?.setViewport(scene);
-			core?.setPlotBg(hexToRgba(scene.plotBg));
+			context = data.context;
+			// Setting the size clears the canvas.
+			if (canvas.width !== context.pixelWidth) canvas.width = context.pixelWidth;
+			if (canvas.height !== context.pixelHeight)
+				canvas.height = context.pixelHeight;
 			break;
-		case "series":
-			applySeries(msg.list);
+		case "series": {
+			for (const [id, column] of data.columns) columns.set(id, column);
+			const used = new Set(data.series.flatMap(({ x, y }) => [x, y]));
+			for (const id of columns.keys()) if (!used.has(id)) columns.delete(id);
+			/** @param {number} id */
+			const column = (id) => /** @type {Float32Array} */ (columns.get(id));
+			series = data.series.map((s) => ({
+				...s,
+				x: column(s.x),
+				y: column(s.y),
+			}));
+			renderer?.setSeries(series);
 			break;
+		}
 		case "frame":
-			frame = msg;
+			frame = data.frame;
 			break;
 		case "simulateContextLoss":
-			// getExtension returns null while lost, so keep the one used to
-			// lose the context for restoring it.
-			loseContextExt ??=
-				canvas?.getContext("webgl2")?.getExtension("WEBGL_lose_context") ?? null;
-			if (msg.restore) loseContextExt?.restoreContext();
-			else loseContextExt?.loseContext();
+			// While it is lost the browser does not give the extension.
+			contextLoss ??= canvas
+				.getContext("webgl2")
+				?.getExtension("WEBGL_lose_context");
+			if (data.restore) contextLoss?.restoreContext();
+			else contextLoss?.loseContext();
 			return;
 	}
-	scheduleDraw();
+	schedule();
 };
