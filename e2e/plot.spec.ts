@@ -26,6 +26,8 @@ const deleteData = (page: Page) =>
 test.beforeEach(async ({ page }) => {
 	await emptyApp(page);
 	await importFixture(page);
+	// Until the axes show the data.
+	await expect.poll(() => chartLabel(page)).not.toContain("from 0 to 100");
 });
 
 test("measurements and statistics go with the data", async ({ page }) => {
