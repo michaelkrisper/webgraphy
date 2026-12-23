@@ -106,7 +106,7 @@ const labels = (svg) =>
 			y: Number(y),
 			turned: Boolean(turned),
 			anchor,
-			text: inner.replace(/<[^>]*>/g, ""),
+			text: Array.from(inner.matchAll(/>([^<]*)</g), (m) => m[1]).join(""),
 		}),
 	);
 /** The lines of the series. */
