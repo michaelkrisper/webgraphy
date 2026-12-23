@@ -20,5 +20,5 @@
 		"noUncheckedSideEffectImports": true
 	},
 	"include": ["src"],
-	"exclude": ["**/__tests__", "**/__bench__", "**/*.test.*"]
+	"exclude": ["**/__tests__", "**/*.test.*"]
 }

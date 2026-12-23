@@ -955,11 +955,6 @@ export function undoIfLatest(id) {
 	return true;
 }
 
-/** @returns {void} */
-export function clearHistory() {
-	graphHistory.clear();
-}
-
 /**
  * Demo data saved before the `demo` flag: its fixed id, or a numbered copy.
  * @param {string} id

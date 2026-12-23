@@ -10,10 +10,9 @@ import {
 /**
  * Window-level keys of the measurement tools; null when the key is not ours.
  * @param {Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "target" | "defaultPrevented">} e
- * @param {Document} [doc]
  * @returns {MeasureKeyAction | null}
  */
-export function measureKeyAction(e, doc = document) {
+export function measureKeyAction(e) {
 	if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return null;
 	if (isEditableTarget(e.target)) return null;
 	const action = hasKey(SHORTCUTS.clearPins, e.key)
@@ -22,6 +21,6 @@ export function measureKeyAction(e, doc = document) {
 			? "toggleStats"
 			: null;
 	// A dialog or popover owns the keyboard (and Escape) while it is open.
-	if (!action || overlayOwnsKeyboard(doc)) return null;
+	if (!action || overlayOwnsKeyboard()) return null;
 	return action;
 }

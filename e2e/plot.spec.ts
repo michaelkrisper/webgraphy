@@ -26,6 +26,8 @@ const deleteData = (page: Page) =>
 test.beforeEach(async ({ page }) => {
 	await emptyApp(page);
 	await importFixture(page);
+	// Until the axes show the data.
+	await expect.poll(() => chartLabel(page)).not.toContain("from 0 to 100");
 });
 
 test("measurements and statistics go with the data", async ({ page }) => {
@@ -101,4 +103,89 @@ test("the tooltip stays while the keyboard moves the view", async ({
 	expect(await page.evaluate(() => document.body.dataset.tooltipHidden)).toBe(
 		undefined,
 	);
+});
+
+test("keys belong to the field or the overlay that has the focus", async ({
+	page,
+}) => {
+	const before = await chartLabel(page);
+	/** What the plot would do with them: pan, zoom, statistics, help. */
+	const press = async () => {
+		for (const key of ["ArrowRight", "+", "s"]) await page.keyboard.press(key);
+		// Long enough for an axis to start moving.
+		await page.waitForTimeout(300);
+		expect(await chartLabel(page)).toBe(before);
+		await expect(statistics(page)).toBeHidden();
+	};
+
+	// A field on the page.
+	await page.evaluate(() => {
+		document
+			.querySelector(".sidebar")!
+			.append(document.createElement("textarea"));
+	});
+	await page.locator("textarea").focus();
+	await press();
+	await expect(page.locator("textarea")).toHaveValue("+s");
+
+	// A popover, then a dialog, neither with a field in focus.
+	await page.getByRole("button", { name: "More", exact: true }).click();
+	await press();
+	await page.keyboard.press("Escape");
+	await page.locator("textarea").blur();
+	await page.keyboard.press("?");
+	await expect(page.getByRole("dialog")).toBeVisible();
+	await press();
+	await page.keyboard.press("Escape");
+
+	await plotCanvas(page).focus();
+	await page.keyboard.press("s");
+	await expect(statistics(page)).toBeVisible();
+});
+
+test("Ctrl+C copies the tooltip, unless text is selected", async ({
+	page,
+	context,
+}) => {
+	await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+	const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+	await page.evaluate(() => navigator.clipboard.writeText("before"));
+	await page.mouse.move(...(await at(page, 0.5, 0.5)));
+	await expect(page.locator(".chart-tooltip")).toBeVisible();
+
+	await page.evaluate(() => {
+		const text = document.createElement("p");
+		text.append("selected");
+		document.body.append(text);
+		getSelection()!.selectAllChildren(text);
+	});
+	await page.keyboard.press("Control+c");
+	expect(await clipboard()).toBe("selected");
+
+	await page.evaluate(() => getSelection()!.removeAllRanges());
+	await page.keyboard.press("Control+c");
+	await expect(page.getByText("Tooltip values copied")).toBeVisible();
+	expect(await clipboard()).toMatch(
+		/^Time: \d+\nSine: -?[\d.]+\nGrowth: [\d.]+$/,
+	);
+});
+
+test("the crosshair marks the samples it reads", async ({ page }) => {
+	/** The colours on the crosshair's canvas, except the see-through ones. */
+	const colors = () =>
+		page.evaluate(() => {
+			const canvas = [...document.querySelectorAll("canvas")].at(-1)!;
+			const { width, height } = canvas;
+			const { data } = canvas.getContext("2d")!.getImageData(0, 0, width, height);
+			const seen = new Set<string>();
+			for (let i = 0; i < data.length; i += 4)
+				if (data[i + 3] === 255) seen.add(data.subarray(i, i + 3).join());
+			return seen.size;
+		});
+	await page.mouse.move(...(await at(page, 0.5, 0.5)));
+	await expect(page.locator(".chart-tooltip")).toBeVisible();
+	expect(await colors()).toBeGreaterThan(1);
+	await page.mouse.move(...(await at(page, 1.1, 0.5)));
+	await expect(page.locator(".chart-tooltip")).toBeHidden();
+	await expect.poll(colors).toBe(0);
 });

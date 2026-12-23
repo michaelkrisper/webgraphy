@@ -4,7 +4,7 @@ import { THEMES, type ThemeName } from "../src/themes";
 /**
  * Focus visibility, in a real browser.
  *
- * jsdom cannot judge this: it has no layout and no `:focus-visible`
+ * The Node tests cannot judge this: it has no layout and no `:focus-visible`
  * heuristic, so the only place the app's focus ring can be observed is here.
  * The app previously defined no `:focus` rule at all and inherited whatever
  * ring the UA chose — a colour with no relationship to the five themes.

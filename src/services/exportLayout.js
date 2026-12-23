@@ -30,16 +30,6 @@ export const estimateTextWidth = (text, fontPx, bold) =>
  * @property {number} left
  */
 
-/**
- * @param {Rect} a
- * @param {Rect} b
- */
-export const rectsIntersect = (a, b) =>
-	a.x < b.x + b.width &&
-	b.x < a.x + a.width &&
-	a.y < b.y + b.height &&
-	b.y < a.y + a.height;
-
 export const LEGEND = /** @type {const} */ ({
 	fontPx: 12,
 	rowHeight: 18,

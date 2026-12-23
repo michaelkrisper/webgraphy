@@ -113,10 +113,5 @@ export function createHistory(
 		return entry;
 	};
 
-	const clear = () => {
-		coalescibleId = null;
-		store.setState({ past: [], future: [] });
-	};
-
-	return { store, push, undo, redo, clear };
+	return { store, push, undo, redo };
 }

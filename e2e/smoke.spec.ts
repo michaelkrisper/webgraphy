@@ -4,7 +4,7 @@ import { withoutPickers } from "./helpers";
 /**
  * Boot and interaction smoke tests.
  *
- * Everything asserted here is invisible to the jsdom unit suite, which has no
+ * Everything asserted here is invisible to the Node unit suite, which has no
  * WebGL2: whether the context is actually acquired, whether the shaders
  * compile, whether pan and zoom move the viewport, and whether the export path
  * produces a real file.
@@ -44,7 +44,7 @@ async function axisLabel(page: Page): Promise<string> {
 test("boots with demo data and a working WebGL2 context", async ({ page }) => {
 	const { errors, plot } = await freshApp(page);
 
-	// The renderer must have obtained a real context — jsdom can never prove
+	// The renderer must have obtained a real context — Node can never prove
 	// this, and a shader compile failure shows up here.
 	const glInfo = await page.evaluate(() => {
 		const probe = document.createElement("canvas");

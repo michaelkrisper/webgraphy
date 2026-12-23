@@ -67,23 +67,6 @@ export function escapeTextCell(text, delimiter = ",") {
  */
 const fits = (s, rel, ref) => Math.fround(Number(s) - ref) === rel;
 
-/**
- * The shortest decimal that re-imports to the same stored value.
- *
- * A column stores `rel = fround(value - refPoint)`, so its precision is the
- * Float32 resolution of `rel`, not of the reconstructed float64 `rel + ref`.
- * Printing the latter with `String()` would emit up to 17 digits of which the
- * last ~9 are noise; instead this finds the fewest decimals whose value maps
- * back to the identical Float32 through the parser's own
- * `fround(value - refPoint)`.
- * @param {number} rel
- * @param {number} ref
- * @returns {string}
- */
-export function formatStoredNumber(rel, ref) {
-	return formatStoredNumberD(rel, ref, 6)[0];
-}
-
 const MAX_FIXED_DECIMALS = 22;
 const POW10 = Array.from({ length: MAX_FIXED_DECIMALS + 1 }, (_, i) => 10 ** i);
 
@@ -106,6 +89,15 @@ function scaledFixed(v, d) {
 }
 
 /**
+ * The shortest decimal that re-imports to the same stored value.
+ *
+ * A column stores `rel = fround(value - refPoint)`, so its precision is the
+ * Float32 resolution of `rel`, not of the reconstructed float64 `rel + ref`.
+ * Printing the latter with `String()` would emit up to 17 digits of which the
+ * last ~9 are noise; instead this finds the fewest decimals whose value maps
+ * back to the identical Float32 through the parser's own
+ * `fround(value - refPoint)`.
+ *
  * Returns the string and the decimal count it used. `hint` is the previous
  * cell's count — consecutive values of a column need nearly the same number
  * of decimals, which keeps the search at about two probes per cell.
@@ -114,7 +106,7 @@ function scaledFixed(v, d) {
  * @param {number} hint
  * @returns {[string, number]}
  */
-function formatStoredNumberD(rel, ref, hint) {
+function formatStoredNumber(rel, ref, hint) {
 	const v = rel + ref;
 	let d = hint;
 	let s = scaledFixed(v, d);
@@ -172,7 +164,7 @@ export function makeCellFormatter(col, delimiter = ",") {
 	let hint = 6;
 	/** @param {number} rel */
 	const number = (rel) => {
-		const [s, d] = formatStoredNumberD(rel, ref, hint);
+		const [s, d] = formatStoredNumber(rel, ref, hint);
 		hint = d;
 		return s;
 	};
@@ -242,18 +234,6 @@ export function* csvChunks(
 		}
 		yield out;
 	}
-}
-
-/**
- * Whole table as one string (small tables and tests).
- * @param {CsvTable} table
- * @param {Parameters<typeof csvChunks>[1]} [options]
- * @returns {string}
- */
-export function toCsvString(table, options) {
-	let s = "";
-	for (const chunk of csvChunks(table, options)) s += chunk;
-	return s;
 }
 
 /**

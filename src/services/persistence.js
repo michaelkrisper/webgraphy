@@ -410,15 +410,6 @@ export const persistence = {
 		);
 		if (results.some(Boolean)) emitStorageChange();
 	},
-	/**
-	 * @param {string} id
-	 * @returns {Promise<Dataset | undefined>}
-	 */
-	async loadDataset(id) {
-		const db = await getDB();
-		const ds = await db.get(DATASET_STORE, id);
-		return ds ? fixDatasetTypes(/** @type {Dataset} */ (ds)) : undefined;
-	},
 	/** @returns {Promise<Dataset[]>} */
 	async getAllDatasets() {
 		const db = await getDB();

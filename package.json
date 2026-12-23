@@ -15,12 +15,9 @@
 		"format:check": "biome format .",
 		"lint": "eslint .",
 		"preview": "node scripts/serve.mjs --port=4173 dist",
-		"test": "vitest run",
-		"test:fast": "vitest run --changed ${TEST_BASE:-HEAD} --passWithNoTests",
-		"test:full": "vitest run --coverage",
-		"bench": "vitest bench --run --reporter=default --reporter=json --outputFile.json=bench-result.json",
-		"bench:check": "npm run bench && node scripts/bench-check.mjs",
-		"bench:update": "npm run bench && node scripts/bench-check.mjs --update",
+		"test": "node --test --import ./src/__tests__/setup.js",
+		"test:full": "npm test -- --experimental-test-coverage --test-coverage-exclude='**/*.test.js' --test-coverage-exclude='**/__tests__/**' --test-coverage-lines=95 --test-coverage-branches=95 --test-coverage-functions=94",
+		"bench": "node bench/run.js",
 		"e2e": "playwright test",
 		"e2e:ui": "playwright test --ui"
 	},
@@ -29,13 +26,10 @@
 		"@eslint/js": "^10.0.1",
 		"@playwright/test": "1.66.0",
 		"@types/node": "^26.6.12",
-		"@vitest/coverage-v8": "^5.1.2",
 		"eslint": "^10.17.0",
 		"globals": "^17.15.0",
-		"jsdom": "^31.3.0",
 		"typescript": "^6.0.3",
-		"typescript-eslint": "^8.76.0",
-		"vitest": "^5.1.2"
+		"typescript-eslint": "^8.76.0"
 	},
 	"overrides": {
 		"minimatch": "^11.0.10"

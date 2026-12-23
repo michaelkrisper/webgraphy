@@ -29,7 +29,7 @@ Requires Node.js >= 24 and npm.
 ```bash
 npm install
 npm run dev
-npm run format:check && npm run lint && npx vitest run --coverage   # as in CI
+npm run format:check && npm run lint && npm run test:full   # as in CI
 npm run e2e   # needs `npx playwright install chromium` first
 ```
 

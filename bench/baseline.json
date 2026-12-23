@@ -1,0 +1,19 @@
+{
+	"decimate 10k": 0.1475,
+	"decimate 1M": 15.09,
+	"decimate 1M by x": 11.84,
+	"decimate 1% of 1M by x": 0.159,
+	"decimate 1M by log x": 7.399,
+	"decimate 1% of 1M by log x": 0.6312,
+	"merge an octave": 0.733,
+	"is 1M rising": 1.877,
+	"split 1M at gaps": 5.221,
+	"1000 visible slices of 1M": 0.7807,
+	"1000 times the ranges between gaps": 0.4028,
+	"1000 times the first >=": 0.3022,
+	"1000 times the last <=": 0.296,
+	"1000 times the closest": 0.2748,
+	"compile a formula": 0.008012,
+	"simple formula, 100k rows": 5.164,
+	"mixed formula, 100k rows": 43.47
+}
