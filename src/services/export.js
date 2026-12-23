@@ -1,20 +1,13 @@
-/** @import { Theme } from "../themes.js" */
 import { chooseSaveTarget } from "../utils/fileAccess.js";
-/** @import { FileTypeFilter } from "../utils/fileAccess.js" */
-/** @import { TextMeasurer } from "./exportLayout.js" */
+import { textMeasure } from "../utils/measureText.js";
 import { embeddedFontCss, waitForFonts } from "./exportFonts.js";
 import { CSS_DPI, canvasLimitError } from "./exportOptions.js";
-/**
- * @import {
- *   Dataset,
- *   SeriesConfig,
- *   XAxisConfig,
- *   YAxisConfig,
- * } from "./persistence.js"
- */
 import { setPngBlobDpi } from "./pngMetadata.js";
 import { exportToSVG } from "./svgExport.js";
-/** @import { SvgExportOptions } from "./svgExport.js" */
+
+/** @import { Theme } from "../themes.js" */
+/** @import { FileTypeFilter } from "../utils/fileAccess.js" */
+/** @import { PlotSnapshot, SvgImage } from "./svgExport.js" */
 
 /** The requested image is beyond what the browser can allocate as a canvas. */
 export class CanvasSizeError extends Error {
@@ -23,7 +16,7 @@ export class CanvasSizeError extends Error {
 
 /**
  * Draws `svgString` onto a canvas of `width`×`height` layout px at
- * `pixelRatio`. Rejects with CanvasSizeError past the browser's canvas limits.
+ * `pixelRatio`.
  * @param {string} svgString
  * @param {number} width
  * @param {number} height
@@ -34,8 +27,6 @@ export class CanvasSizeError extends Error {
 const rasterize = (svgString, width, height, pixelRatio, background) => {
 	const pixelWidth = Math.round(width * pixelRatio);
 	const pixelHeight = Math.round(height * pixelRatio);
-	const limit = canvasLimitError(pixelWidth, pixelHeight);
-	if (limit) return Promise.reject(new CanvasSizeError(limit));
 	return new Promise((resolve, reject) => {
 		const canvas = document.createElement("canvas");
 		canvas.width = pixelWidth;
@@ -70,80 +61,13 @@ const rasterize = (svgString, width, height, pixelRatio, background) => {
 };
 
 /**
- * @param {Dataset[]} datasets
- * @param {SeriesConfig[]} series
- * @param {XAxisConfig[]} xAxes
- * @param {YAxisConfig[]} yAxes
- * @param {number} width
- * @param {number} height
- * @param {Theme} theme
- * @param {number} pixelRatio device pixels per layout px
- * @param {SvgExportOptions} options
- */
-const renderPNGCanvas = (
-	datasets,
-	series,
-	xAxes,
-	yAxes,
-	width,
-	height,
-	theme,
-	pixelRatio,
-	options,
-) => {
-	const svgString = exportToSVG(
-		datasets,
-		series,
-		xAxes,
-		yAxes,
-		width,
-		height,
-		theme,
-		options,
-	);
-	return rasterize(
-		svgString,
-		width,
-		height,
-		pixelRatio,
-		options.transparent ? null : theme.plotBg,
-	);
-};
-
-/**
- * Measures with the theme font through a 2D canvas; estimates without one.
- * @param {string} fontFamily
- * @returns {TextMeasurer | undefined}
- */
-const canvasMeasurer = (fontFamily) => {
-	const ctx = document.createElement("canvas").getContext?.("2d");
-	if (!ctx) return undefined;
-	return (text, fontPx, bold) => {
-		ctx.font = `${bold ? "bold " : ""}${fontPx}px ${fontFamily}`;
-		return ctx.measureText(text).width;
-	};
-};
-
-/**
- * @typedef {object} PlotSnapshot
- * @property {Dataset[]} datasets
- * @property {SeriesConfig[]} series
- * @property {XAxisConfig[]} xAxes
- * @property {YAxisConfig[]} yAxes
- */
-
-/**
- * @typedef {object} ImageExportRequestOwn
+ * @typedef {object} ImageFile
  * @property {"svg" | "png"} format
- * @property {number} width Layout size in CSS px.
- * @property {number} height
- * @property {number} pixelRatio PNG device pixels per layout px.
+ * @property {number} pixelRatio of a PNG: its pixels per CSS px
  * @property {string} [fileName]
  */
 
-/**
- * @typedef {Pick<SvgExportOptions, "title" | "legend" | "transparent" | "physical"> & ImageExportRequestOwn} ImageExportRequest
- */
+/** @typedef {SvgImage & ImageFile} ImageExportRequest */
 
 /** @type {Record<ImageExportRequest["format"], FileTypeFilter>} */
 export const IMAGE_FILE_TYPES = {
@@ -197,40 +121,11 @@ export async function renderImage(plot, request, theme) {
 		embeddedFontCss(theme.fontFamily),
 		waitForFonts(theme.fontFamily),
 	]);
-	/** @type {SvgExportOptions} */
-	const options = {
-		title: request.title,
-		legend: request.legend,
-		transparent: request.transparent,
-		physical: request.physical,
-		fontFaceCss,
-		measureText: canvasMeasurer(theme.fontFamily),
-	};
-	const { datasets, series, xAxes, yAxes } = plot;
-	if (format === "svg") {
-		const svg = exportToSVG(
-			datasets,
-			series,
-			xAxes,
-			yAxes,
-			width,
-			height,
-			theme,
-			options,
-		);
-		return new Blob([svg], { type: "image/svg+xml" });
-	}
-	const canvas = await renderPNGCanvas(
-		datasets,
-		series,
-		xAxes,
-		yAxes,
-		width,
-		height,
-		theme,
-		pixelRatio,
-		options,
-	);
+	const measure = textMeasure(theme.fontFamily);
+	const svg = exportToSVG(plot, request, theme, measure, fontFaceCss);
+	if (format === "svg") return new Blob([svg], { type: "image/svg+xml" });
+	const background = request.transparent ? null : theme.plotBg;
+	const canvas = await rasterize(svg, width, height, pixelRatio, background);
 	// toBlob, not toDataURL: a large PNG as a base64 string can exceed the
 	// engine's maximum string length.
 	const blob = await /** @type {Promise<Blob | null>} */ (

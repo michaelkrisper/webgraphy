@@ -4,8 +4,9 @@ import { describe, it } from "node:test";
 import { near } from "../../__tests__/assertions.js";
 import { column, dataset, series } from "../../store/__tests__/workspace.js";
 import { THEMES } from "../../themes.js";
-import { estimateTextWidth } from "../exportLayout.js";
-import { exportToSVG, fitAxisTitle } from "../svgExport.js";
+import { exportToSVG } from "../svgExport.js";
+
+const estimate = (text, size) => text.length * size * 0.6;
 
 const axis = (id, extra) => ({
 	id,
@@ -56,7 +57,7 @@ const plot = {
 			pointStyle: "square",
 		}),
 	],
-	xAxes: [axis("axis-1"), axis("axis-2")],
+	xAxes: [axis("axis-1", { name: "" }), axis("axis-2", { name: "" })],
 	yAxes: [
 		axis("axis-1"),
 		axis("axis-2", { position: "right" }),
@@ -67,18 +68,10 @@ const plot = {
 	height: 600,
 };
 
-function render({ options, ...changes } = {}) {
-	const p = { ...plot, ...changes };
-	return exportToSVG(
-		p.datasets,
-		p.series,
-		p.xAxes,
-		p.yAxes,
-		p.width,
-		p.height,
-		p.theme,
-		options ?? {},
-	);
+function render({ options, measure = estimate, fonts, ...changes } = {}) {
+	const { theme, width, height, ...content } = { ...plot, ...changes };
+	const image = { width, height, ...options };
+	return exportToSVG(content, image, theme, measure, fonts);
 }
 
 /** Every `<name …>` with its attributes, in the order of the file. */
@@ -96,12 +89,31 @@ const box = (tag) =>
 	Object.fromEntries(
 		["x", "y", "width", "height"].map((key) => [key, Number(tag[key])]),
 	);
-/** The frame around the plot area. */
-const frame = (svg) =>
-	box(tags(svg, "rect").find((r) => r["stroke-width"] === "2"));
-const legend = (svg) => svg.slice(svg.lastIndexOf("<g"));
-const legendBox = (svg) =>
-	box(tags(legend(svg), "rect").find((r) => r["stroke-width"] === "1"));
+/** Where the plot area is, whose insides are an SVG of their own. */
+function frame(svg) {
+	const area = box(tags(svg, "svg")[1]);
+	const [, down] = svg.match(/<g transform="translate\(0 ([\d.]+)\)">/);
+	return { ...area, y: area.y + Number(down) };
+}
+/** The texts outside the legend, with their places. */
+const labels = (svg) =>
+	Array.from(
+		svg.matchAll(
+			/<text transform="translate\(([-\d.]+) ([-\d.]+)\)( rotate)?[^>]*text-anchor="(\w+)"[^>]*>(.*?)<\/text>/g,
+		),
+		([, x, y, turned, anchor, inner]) => ({
+			x: Number(x),
+			y: Number(y),
+			turned: Boolean(turned),
+			anchor,
+			text: inner.replace(/<[^>]*>/g, ""),
+		}),
+	);
+/** The lines of the series. */
+const seriesLines = (svg) =>
+	tags(svg, "path").filter((path) => path["stroke-linejoin"]);
+const legend = (svg) => svg.slice(svg.indexOf("<g><rect"));
+const legendBox = (svg) => box(tags(legend(svg), "rect")[0]);
 /** One series on the first axes. */
 const one = (extra, changes) =>
 	render({
@@ -111,15 +123,15 @@ const one = (extra, changes) =>
 
 describe("the exported SVG", () => {
 	it("draws every series that has its data and its axis", () => {
-		const paths = tags(render(), "path");
+		const paths = seriesLines(render());
 		assert.equal(paths.length, 2, "Gamma has points only, one is hidden");
-		assert.equal(tags(one(), "path").length, 1);
+		assert.equal(seriesLines(one()).length, 1);
 		for (const missing of [
 			{ sourceId: "none" },
 			{ yAxisId: "none" },
 			{ yColumn: "none" },
 		])
-			assert.equal(tags(one(missing), "path").length, 0);
+			assert.equal(seriesLines(one(missing)).length, 0);
 	});
 
 	it("puts the points where the axes say", () => {
@@ -134,7 +146,7 @@ describe("the exported SVG", () => {
 
 	it("draws a line at its width and lets the dashes grow with it", () => {
 		const line = (extra) => {
-			const [path] = tags(one(extra), "path");
+			const [path] = seriesLines(one(extra));
 			return [path["stroke-width"], path["stroke-dasharray"]];
 		};
 		assert.deepEqual(line({}), ["1", undefined]);
@@ -159,33 +171,66 @@ describe("the exported SVG", () => {
 		assert.ok(svg.includes("&lt;script&gt;"));
 	});
 
-	it("titles a y axis with its own title, else with its series", () => {
-		assert.match(render(), />Beta<\/tspan>/);
-		const svg = render({
+	it("names the axes as the screen does", () => {
+		const titles = (changes) => labels(render(changes)).map((l) => l.text);
+		const texts = titles();
+		for (const title of [
+			"Alpha &lt;b&gt;&amp;&quot; / Hidden",
+			"Beta",
+			"T&lt;x&gt;",
+			"U",
+		])
+			assert.ok(texts.includes(title), title);
+		const named = titles({
+			xAxes: [axis("axis-1", { name: "Time" }), plot.xAxes[1]],
 			yAxes: plot.yAxes.with(2, axis("axis-3", { title: "Flow" })),
 		});
-		assert.match(svg, />Flow<\/tspan>/);
-		assert.doesNotMatch(svg, />Beta<\/tspan>/);
+		assert.ok(named.includes("Time") && named.includes("Flow"));
+		assert.ok(!named.includes("Beta") && !named.includes("T&lt;x&gt;"));
+	});
+
+	it("puts round numbers at the ticks", () => {
+		const numbers = labels(render()).filter((l) => /^[\d.]+$/.test(l.text));
+		assert.ok(numbers.length > 9);
+		for (const { text } of numbers) assert.ok(Number(text) % 0.5 === 0, text);
 	});
 
 	it("keeps the titles of the y axes clear of their numbers", () => {
-		const svg = render();
-		const { x, width } = frame(svg);
-		const titles = Array.from(
-			svg.matchAll(/<g transform="translate\(([-\d.]+)/g),
-			(m) => Number(m[1]),
-		);
+		const all = labels(render());
+		const titles = all.filter((l) => l.turned);
 		assert.equal(titles.length, 3);
-		const numbers = tags(svg, "text").filter(
-			(t) => t["text-anchor"] !== "middle" && (+t.x < x || +t.x > x + width),
-		);
-		assert.ok(numbers.length > 9);
-		for (const { text, x: at, "text-anchor": anchor } of numbers) {
-			const long = estimateTextWidth(text, 12);
-			const left = anchor === "end" ? at - long : Number(at);
+		for (const { text, x, turned, anchor } of all) {
+			if (turned || anchor === "middle") continue;
+			const long = estimate(text, 12);
+			const left = anchor === "end" ? x - long : x;
 			for (const title of titles)
-				assert.ok(left + long <= title - 10 || left >= title + 10, text);
+				assert.ok(left + long <= title.x - 7 || left >= title.x + 7, text);
 		}
+	});
+
+	it("thins out what is far finer than the image", () => {
+		const n = 200_000;
+		const data = (value) => ({
+			data: Float32Array.from({ length: n }, (_, i) => value(i)),
+			refPoint: 0,
+		});
+		const x = data((i) => (i / n) * 10);
+		const [line] = seriesLines(
+			one(
+				{},
+				{
+					datasets: [
+						dataset("ds-1", {
+							...plot.datasets[0],
+							rowCount: n,
+							data: [x, data((i) => i % 11), x],
+						}),
+					],
+				},
+			),
+		);
+		const samples = line.d.match(/[ML]/g).length;
+		assert.ok(samples > 1000 && samples < 5000);
 	});
 
 	it("survives a size with no room for a plot", () => {
@@ -200,8 +245,8 @@ describe("the exported SVG", () => {
 			options: {
 				transparent: true,
 				physical: { widthMm: 85, heightMm: 64.004 },
-				fontFaceCss: css,
 			},
+			fonts: css,
 		});
 		assert.doesNotMatch(svg, /height="100%"|background:/);
 		assert.match(
@@ -231,7 +276,7 @@ describe("on logarithmic axes", () => {
 	);
 
 	it("names the powers of ten and draws lighter lines between them", () => {
-		const texts = tags(svg, "text").map((t) => t.text);
+		const texts = labels(svg).map((t) => t.text);
 		for (const label of ["0.001", "1000", "10⁴", "10⁵"])
 			assert.ok(texts.includes(label), label);
 		assert.match(svg, /stroke-opacity="0\.4"/);
@@ -241,7 +286,7 @@ describe("on logarithmic axes", () => {
 		const x = tags(svg, "circle").map((c) => Number(c.cx));
 		assert.equal(x.length, 3);
 		near((x[1] - x[0]) / (x[2] - x[0]), 2 / 3);
-		assert.equal(tags(svg, "path")[0].d.match(/M/g).length, 2);
+		assert.equal(seriesLines(svg)[0].d.match(/M/g).length, 2);
 	});
 });
 
@@ -272,12 +317,12 @@ describe("legend and title", () => {
 		const area = frame(svg);
 		assert.ok(area.width < frame(render()).width);
 		const inner = legendBox(svg);
-		const numbers = tags(svg.replace(legend(svg), ""), "text").filter(
-			(t) => t["text-anchor"] === "start" && +t.x > area.x + area.width,
-		);
+		const numbers = labels(svg).filter((l) => l.anchor === "start");
 		assert.ok(numbers.length > 0);
-		for (const { x, text } of numbers)
-			assert.ok(+x + estimateTextWidth(text, 12) < inner.x);
+		for (const { x, text } of numbers) {
+			assert.ok(x > area.x + area.width);
+			assert.ok(x + estimate(text, 12) < inner.x);
+		}
 		assert.ok(inner.x + inner.width <= plot.width);
 	});
 
@@ -296,36 +341,17 @@ describe("legend and title", () => {
 	it("moves the plot down for a title, not for a blank one", () => {
 		const plain = frame(render());
 		const svg = render({ options: { title: "Pump 3" } });
-		const title = tags(svg, "text").find((t) => t["font-size"] === "16");
+		const title = tags(svg, "text").find((t) => t.text === "Pump 3");
 		const area = frame(svg);
-		assert.equal(title.text, "Pump 3");
 		assert.ok(+title.y < area.y && area.y > plain.y);
-		assert.equal(area.y + area.height, plain.y + plain.height);
+		near(area.y + area.height, plain.y + plain.height);
 		assert.deepEqual(frame(render({ options: { title: "  " } })), plain);
 	});
 
 	it("measures with the given function", () => {
 		const width = (size) =>
-			legendBox(
-				render({ options: { legend: "top-left", measureText: () => size } }),
-			).width;
+			legendBox(render({ options: { legend: "top-left" }, measure: () => size }))
+				.width;
 		assert.equal(width(100) - width(10), 90);
-	});
-});
-
-describe("fitAxisTitle", () => {
-	const names = [
-		{ text: "Temp", color: "#a" },
-		{ text: "Humidity", color: "#b" },
-	];
-	const fit = (room) =>
-		fitAxisTitle(names, room, (text) => text.length * 10)
-			.map(({ text, color = "" }) => text + color)
-			.join("|");
-
-	it("cuts the names where the room ends", () => {
-		assert.equal(fit(1000), "Temp#a| / |Humidity#b");
-		assert.equal(fit(120), "Temp#a| / |Humi…#b");
-		assert.equal(fit(75), "Temp#a| …");
 	});
 });

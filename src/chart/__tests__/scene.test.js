@@ -207,6 +207,20 @@ describe("buildScene", () => {
 		);
 	});
 
+	it("cuts a title where the axis ends", () => {
+		const names = ["A".repeat(30), " / ", "B".repeat(50), " / ", "C"];
+		const s = scene({
+			y: [{ title: names.map((text) => ({ text, color: text[0] })) }],
+		});
+		const [{ parts }] = labels(s, 12);
+		assert.deepEqual(
+			parts.map((part) => part.color),
+			["A", " ", "B"],
+		);
+		assert.match(parts[2].text, /^B+…$/);
+		assert.ok(measure(text({ parts }), 12, true) <= 500);
+	});
+
 	it("draws a frame and axes even without ranges", () => {
 		const s = buildScene(
 			{

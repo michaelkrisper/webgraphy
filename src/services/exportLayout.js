@@ -1,18 +1,8 @@
+/** @import { MeasureText } from "../chart/scene.js" */
 /** @import { LegendPosition } from "./exportOptions.js" */
 /** @import { SeriesConfig } from "./persistence.js" */
 
-/**
- * Width in px of `text` set at `fontPx`, bold or regular.
- * @typedef {(text: string, fontPx: number, bold?: boolean) => number} TextMeasurer
- */
-
-/**
- * Deliberately generous average glyph width: an overestimate only leaves a
- * little slack in the legend box, an underestimate would clip labels.
- * @type {TextMeasurer}
- */
-export const estimateTextWidth = (text, fontPx, bold) =>
-	text.length * fontPx * (bold ? 0.62 : 0.58);
+import { fitText } from "../utils/measureText.js";
 
 /**
  * @typedef {object} Rect
@@ -52,57 +42,8 @@ export const TITLE = /** @type {const} */ ({
 });
 
 /**
- * @typedef {Pick<SeriesConfig, | "id" | "name" | "lineColor" | "lineStyle" | "lineWidth" | "pointColor" | "pointStyle">} LegendEntry
- */
-
-/**
- * The series the exported legend lists: those actually drawn. The on-screen
- * legend also keeps hidden series (dimmed, to toggle back); an image cannot.
- * @param {SeriesConfig[]} series
- * @returns {LegendEntry[]}
- */
-export const legendEntries = (series) =>
-	series
-		.filter(
-			(s) => !s.hidden && (s.lineStyle !== "none" || s.pointStyle !== "none"),
-		)
-		.map(
-			({ id, name, lineColor, lineStyle, lineWidth, pointColor, pointStyle }) => ({
-				id,
-				name,
-				lineColor,
-				lineStyle,
-				lineWidth,
-				pointColor,
-				pointStyle,
-			}),
-		);
-
-/**
- * `text` shortened with an ellipsis until it fits `maxWidth`.
- * @param {string} text
- * @param {number} maxWidth
- * @param {TextMeasurer} measure
- * @param {number} fontPx
- * @returns {string}
- */
-export function fitText(text, maxWidth, measure, fontPx, bold = false) {
-	if (measure(text, fontPx, bold) <= maxWidth) return text;
-	const chars = Array.from(text);
-	let lo = 0;
-	let hi = chars.length;
-	while (lo < hi) {
-		const mid = (lo + hi + 1) >> 1;
-		if (measure(`${chars.slice(0, mid).join("")}…`, fontPx, bold) <= maxWidth)
-			lo = mid;
-		else hi = mid - 1;
-	}
-	return lo === 0 ? "" : `${chars.slice(0, lo).join("").trimEnd()}…`;
-}
-
-/**
  * @typedef {object} LegendBlock
- * @property {{ entry: LegendEntry; label: string }[]} items
+ * @property {{ entry: SeriesConfig; label: string }[]} items
  * @property {number} rows
  * @property {number} columns
  * @property {"column" | "row"} flow Whether entries fill a column first (side legends) or a row (top band).
@@ -112,17 +53,23 @@ export function fitText(text, maxWidth, measure, fontPx, bold = false) {
  */
 
 /**
- * @param {LegendEntry[]} entries
- * @param {TextMeasurer} measure
+ * @param {SeriesConfig[]} entries
+ * @param {MeasureText} measure
  */
 const legendItems = (entries, measure) => {
 	const items = entries.map((entry) => ({
 		entry,
-		label: fitText(entry.name, LEGEND.maxLabelWidth, measure, LEGEND.fontPx),
+		label: fitText(
+			entry.name,
+			LEGEND.maxLabelWidth,
+			measure,
+			LEGEND.fontPx,
+			false,
+		),
 	}));
 	const labelWidth = Math.max(
 		0,
-		...items.map((i) => measure(i.label, LEGEND.fontPx)),
+		...items.map((i) => measure(i.label, LEGEND.fontPx, false)),
 	);
 	const columnWidth =
 		LEGEND.padX * 2 +
@@ -152,9 +99,9 @@ const legendBlock = (items, columnWidth, rows, columns, flow) => ({
 
 /**
  * Legend size, flowing into further columns once `maxHeight` is full.
- * @param {LegendEntry[]} entries
+ * @param {SeriesConfig[]} entries
  * @param {number} maxHeight
- * @param {TextMeasurer} measure
+ * @param {MeasureText} measure
  * @returns {LegendBlock}
  */
 export function measureLegend(entries, maxHeight, measure) {
@@ -170,9 +117,9 @@ export function measureLegend(entries, maxHeight, measure) {
 
 /**
  * Legend laid out in rows, as many entries side by side as `maxWidth` takes.
- * @param {LegendEntry[]} entries
+ * @param {SeriesConfig[]} entries
  * @param {number} maxWidth
- * @param {TextMeasurer} measure
+ * @param {MeasureText} measure
  * @returns {LegendBlock}
  */
 export function measureLegendRows(entries, maxWidth, measure) {
@@ -195,9 +142,9 @@ export function measureLegendRows(entries, maxWidth, measure) {
  * @property {Padding} padding Padding of the plot area before any title/legend space is reserved.
  * @property {number} rightAxesWidth Total gutter width of the right-hand y axes.
  * @property {string} [title]
- * @property {LegendEntry[]} entries
+ * @property {readonly SeriesConfig[]} series Those drawn are listed in the legend.
  * @property {LegendPosition | null} legendPosition `null` leaves the legend out.
- * @property {TextMeasurer} [measure]
+ * @property {MeasureText} measure
  */
 
 /**
@@ -247,8 +194,11 @@ const centredX = (plot, boxWidth, width) =>
  * @returns {DecorationLayout}
  */
 export function layoutDecorations(input) {
-	const { width, height, rightAxesWidth, entries, legendPosition } = input;
-	const measure = input.measure ?? estimateTextWidth;
+	const { width, height, rightAxesWidth, legendPosition, measure } = input;
+	// Hidden ones are dimmed on screen, to toggle them back; an image cannot.
+	const entries = input.series.filter(
+		(s) => !s.hidden && (s.lineStyle !== "none" || s.pointStyle !== "none"),
+	);
 	const title = input.title?.trim() ?? "";
 	const titleBlock = title ? TITLE.blockHeight : 0;
 	const reserve = { top: titleBlock, right: 0 };

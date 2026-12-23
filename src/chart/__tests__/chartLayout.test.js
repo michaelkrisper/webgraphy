@@ -137,7 +137,6 @@ describe("sceneContext", () => {
 			layout(list, datasets, [xAxis("x")], [yAxis("y", "right")]),
 			list,
 			theme,
-			{ dpr: 2, pixelWidth: 2000, pixelHeight: 1200 },
 		);
 
 	it("colours an x title like its series if they share a colour", () => {
