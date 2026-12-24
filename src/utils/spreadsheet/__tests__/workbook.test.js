@@ -130,6 +130,52 @@ describe("xlsx", () => {
 		);
 	});
 
+	it("keeps to the 1904 dates when newer versions add their settings", async () => {
+		const workbook = (more) =>
+			`<workbook><workbookPr date1904="1"/><sheets><sheet name="S" r:id="s0"/></sheets>${more}</workbook>`;
+		const bytes = await xlsx({
+			sheets: { S: '<row><c s="1"><v>37145</v></c></row>' },
+			formats: [14],
+			files: {
+				"xl/workbook.xml": workbook(
+					'<extLst><ext><x15:workbookPr chartTrackingRefBase="1"/></ext></extLst>',
+				),
+			},
+		});
+		assert.equal(await csvOf(bytes), "2005-09-12");
+	});
+
+	it("keeps cells whose address is wrong, not those beyond the sheet", async () => {
+		assert.equal(
+			await xlsxCsv(
+				'<row><c r="1_1"><v>1</v></c><c r="1_2"><v>2</v></c><c r="ZZZZZZ1"><v>3</v></c></row>',
+			),
+			"1,2",
+		);
+	});
+
+	it("lists only sheets with cells", async () => {
+		const relation = (id, type) =>
+			`<Relationship Id="${id}" Type="x/${type}" Target="${id}.xml"/>`;
+		const { names } = await openWorkbook(
+			await xlsx({
+				sheets: {},
+				files: {
+					"xl/workbook.xml":
+						'<workbook><sheets><sheet name="Chart" r:id="a"/><sheet name="Data_x000a_" r:id="b"/><sheet name="Module" r:id=""/></sheets></workbook>',
+					"xl/_rels/workbook.xml.rels": `<Relationships>${relation("a", "chartsheet")}${relation("b", "worksheet")}</Relationships>`,
+				},
+			}),
+		);
+		assert.deepEqual(names, ["Data\n"]);
+	});
+
+	it("reads archives with 64-bit sizes", async () => {
+		const rows = "<row><c><v>7</v></c></row>";
+		const bytes = await xlsx({ sheets: { S: rows } }, { zip64: true });
+		assert.equal(await csvOf(bytes), "7");
+	});
+
 	it("reads a sheet that arrives in many pieces", async () => {
 		const count = 20_000;
 		const rows = Array.from(
@@ -175,6 +221,30 @@ describe("ods", () => {
 			await odsCsv(row(cells.join(""))),
 			"1.5,0.125,3,TRUE,FALSE,2024-03-05,2024-03-05 12:30:14.400,36:30:05,-00:30:00,soon,#DIV/0!",
 		);
+	});
+
+	it("writes only the time of a date that shows no more", async () => {
+		const time = (value) =>
+			`<table:table-cell office:value-type="time" office:time-value="${value}"/>`;
+		const row = [time("PT967160H21M00S"), time("PT33H45M00S")].join("");
+		assert.equal(
+			await csvOf(await ods({ S: `<table:table-row>${row}</table:table-row>` })),
+			"08:21:00,33:45:00",
+		);
+	});
+
+	it("leaves out what it remembers of linked files", async () => {
+		const row = (n) =>
+			`<table:table-row><table:table-cell office:value-type="float" office:value="${n}"/></table:table-row>`;
+		const book = await openWorkbook(
+			await ods({
+				A: row(1),
+				"'file:///C:/data/other.ods'#Sheet1": row(2),
+				"it's #1": row(3),
+			}),
+		);
+		assert.deepEqual(book.names, ["A", "it's #1"]);
+		assert.equal((await book.read(1)).toCsv(9).csv, "3");
 	});
 
 	it("reads the text of a cell without its comments and drawings", async () => {
@@ -312,6 +382,12 @@ describe("files it cannot read", () => {
 		for (const file of cases) {
 			await assert.rejects(csvOf(file), /damaged/);
 		}
+	});
+
+	it("refuses a sheet with more text than fits into memory", async () => {
+		const strings = `<si><t>${"x".repeat(1e6)}</t></si>`;
+		const rows = '<row><c t="s"><v>0</v></c></row>'.repeat(501);
+		await assert.rejects(xlsxCsv(rows, { strings }), /too much text/);
 	});
 
 	it("refuses a sheet whose cells are absurdly far apart", async () => {

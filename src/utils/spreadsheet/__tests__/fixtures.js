@@ -6,7 +6,11 @@ async function deflate(data) {
 	return new Uint8Array(await new Response(packed).arrayBuffer());
 }
 
-export async function zip(files, { stored = false, flags = 0 } = {}) {
+/** With `zip64`, sizes and offsets are in the 64-bit fields. */
+export async function zip(
+	files,
+	{ stored = false, flags = 0, zip64 = false } = {},
+) {
 	const parts = [];
 	const directory = [];
 	const names = Object.keys(files);
@@ -28,22 +32,42 @@ export async function zip(files, { stored = false, flags = 0 } = {}) {
 		const view = new DataView(entry.buffer);
 		view.setUint32(0, 0x02014b50, true);
 		view.setUint32(42, offset, true);
+		// Some other field comes first.
+		const extra = new DataView(new ArrayBuffer(zip64 ? 34 : 0));
+		if (zip64) {
+			extra.setUint16(0, 0x5455, true);
+			extra.setUint16(2, 2, true);
+			extra.setUint16(6, 1, true);
+			extra.setUint16(8, 24, true);
+			[data.length, packed.length, offset].forEach((n, i) => {
+				extra.setBigUint64(10 + i * 8, BigInt(n), true);
+				view.setUint32([24, 20, 42][i], 0xffffffff, true);
+			});
+			view.setUint16(30, extra.byteLength, true);
+		}
 		parts.push(new Uint8Array(local.buffer), name, packed);
-		directory.push(entry, name);
+		directory.push(entry, name, new Uint8Array(extra.buffer));
 		offset += 30 + name.length + packed.length;
 	}
 	const end = new DataView(new ArrayBuffer(22));
 	end.setUint32(0, 0x06054b50, true);
 	end.setUint16(8, names.length, true);
-	end.setUint16(10, names.length, true);
-	end.setUint32(
-		12,
-		directory.reduce((n, d) => n + d.length, 0),
-		true,
-	);
-	end.setUint32(16, offset, true);
+	end.setUint16(10, zip64 ? 0xffff : names.length, true);
+	const directorySize = directory.reduce((n, d) => n + d.length, 0);
+	end.setUint32(12, directorySize, true);
+	end.setUint32(16, zip64 ? 0xffffffff : offset, true);
+	// The 64-bit end of the directory, and a pointer to it.
+	const end64 = new DataView(new ArrayBuffer(zip64 ? 56 + 20 : 0));
+	if (zip64) {
+		end64.setUint32(0, 0x06064b50, true);
+		end64.setBigUint64(32, BigInt(names.length), true);
+		end64.setBigUint64(48, BigInt(offset), true);
+		end64.setUint32(56, 0x07064b50, true);
+		end64.setBigUint64(64, BigInt(offset + directorySize), true);
+	}
 
-	const all = [...parts, ...directory, new Uint8Array(end.buffer)];
+	const ends = [end64, end].map((view) => new Uint8Array(view.buffer));
+	const all = [...parts, ...directory, ...ends];
 	const out = new Uint8Array(all.reduce((n, p) => n + p.length, 0));
 	let at = 0;
 	for (const part of all) {

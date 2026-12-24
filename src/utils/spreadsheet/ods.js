@@ -1,12 +1,17 @@
 import { formatDuration, isoDateText } from "./numberFormat.js";
-import { csvCell, SheetRows } from "./sheetRows.js";
+import { csvCell, MAX_COLUMNS, SheetRows } from "./sheetRows.js";
 import { XmlReader } from "./xml.js";
 import { passwordProtected, readText } from "./zip.js";
 
 /** @typedef {import("./zip.js").Zip} Zip */
 
-/** Longest run of equal cells worth keeping: the most columns a sheet has. */
-const MAX_REPEAT = 16_384;
+/** What other files, linked in formulas, held when last seen. */
+const LINKED_SHEET = /^'\w+:\/\/.*'#/;
+/**
+ * No duration in days is that long (27 years): it is a date of which the cell
+ * shows only the time.
+ */
+const MIN_DATE = 10_000;
 
 /**
  * "PT12H30M00.5S" as days; durations carry no date part.
@@ -36,10 +41,13 @@ function typedValue(xml) {
 		case "time": {
 			const text = xml.attr("office:time-value") ?? "";
 			const days = parseDuration(text);
-			return Number.isNaN(days) ? text : formatDuration(days);
+			if (Number.isNaN(days)) return text;
+			return formatDuration(days < MIN_DATE ? days : days % 1);
 		}
 		case "boolean":
-			return xml.attr("office:boolean-value") === "true" ? "TRUE" : "FALSE";
+			return /^(false|0)$/.test(xml.attr("office:boolean-value") ?? "")
+				? "FALSE"
+				: "TRUE";
 		default:
 			return xml.attr("office:string-value");
 	}
@@ -111,6 +119,10 @@ export async function openOds(zip) {
 						sheets.push(new SheetRows());
 						row = 0;
 					}
+					if (xml.closes && LINKED_SHEET.test(names.at(-1) ?? "")) {
+						names.pop();
+						sheets.pop();
+					}
 					break;
 				case "table-row":
 					if (xml.opens) {
@@ -135,9 +147,9 @@ export async function openOds(zip) {
 						depth = -1;
 						const cell =
 							xml.name === "table-cell" ? csvCell(value || paragraphs.join("\n")) : "";
-						if (cell) {
+						if (cell && column < MAX_COLUMNS) {
 							while (cells.length < column) cells.push("");
-							const end = column + Math.min(cellRepeat, MAX_REPEAT);
+							const end = Math.min(column + cellRepeat, MAX_COLUMNS);
 							for (let c = column; c < end; c++) cells[c] = cell;
 						}
 						column += cellRepeat;

@@ -2,9 +2,11 @@
 
 /** What spreadsheet programs allow; anything beyond is a broken file. */
 const MAX_ROWS = 1_048_576;
-const MAX_COLUMNS = 16_384;
+export const MAX_COLUMNS = 16_384;
 /** Commas alone would exceed the longest string the browser can hold. */
 const MAX_CELLS = 2 ** 28;
+/** A little less than that string. */
+const MAX_LENGTH = 5e8;
 
 /**
  * Quotes a cell where CSV needs it.
@@ -22,6 +24,7 @@ export class SheetRows {
 	#firstRow = Infinity;
 	#firstColumn = Infinity;
 	#width = 0;
+	#length = 0;
 
 	/**
 	 * Makes the output start here even when the first cells are blank.
@@ -47,6 +50,10 @@ export class SheetRows {
 		this.#width = Math.max(this.#width, width);
 		const csv = cells.slice(0, width).join(",");
 		const end = Math.min(row + repeat, MAX_ROWS);
+		this.#length += csv.length * Math.max(0, end - row);
+		if (this.#length > MAX_LENGTH) {
+			throw new Error("The sheet is too large: it holds too much text.");
+		}
 		for (let r = row; r < end; r++) {
 			this.#rows[r] = csv;
 			this.#widths[r] = width;
