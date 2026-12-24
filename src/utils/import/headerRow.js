@@ -6,7 +6,7 @@ const MAX_RECORDS = 100;
 const DATA_RUN = 3;
 
 const UNIT =
-	/^(?:\[.*\]|\(.*\)|[°%‰Ω].*|[kmcµμnMGh]?(?:s|m|g|A|V|W|Hz|Pa|K|N|J|l|L|bar|Wh|Ah|VA|mol)(?:[²³23])?(?:\/.+)?|h|d|min|sec|rpm|ppm|ppb|psi|deg|-)$/;
+	/^(?:\[.*\]|\(.*\)|[°%‰Ω€$£].*|in .+|[kmcµμnMGh]?(?:s|m|g|A|V|W|Hz|Pa|K|N|J|l|L|bar|Wh|Ah|VA|mol)(?:[²³23])?(?:\/.+)?|h|d|min|sec|rpm|ppm|ppb|psi|deg|-)$/;
 
 /** @param {string[]} cells */
 const filledCount = (cells) => cells.filter((c) => c !== "").length;
@@ -32,6 +32,7 @@ function mostCommonWidth(rows) {
  *
  * Looks for the first run of rows whose cells fit the types of their columns;
  * the names are in the row above it, or one higher when units lie between.
+ * Rows with a single cell, like the headings of sections, do not count.
  * @param {readonly string[]} records
  * @param {string} delimiter
  * @param {string} decimalPoint
@@ -44,6 +45,8 @@ export function detectHeaderRow(records, delimiter, decimalPoint) {
 	const width = mostCommonWidth(rows);
 	if (width < 2) return 1;
 
+	const minCells = Math.min(2, width - 1);
+	const full = rows.flatMap((r, i) => (filledCount(r) < minCells ? [] : [i]));
 	const table = rows.filter((r) => r.length === width);
 	const types = Array.from(
 		{ length: width },
@@ -71,28 +74,33 @@ export function detectHeaderRow(records, delimiter, decimalPoint) {
 	};
 	/**
 	 * @param {string[] | undefined} cells
+	 * @param {number} [columns] that need a name
 	 * @returns {boolean}
 	 */
-	const canBeHeader = (cells) =>
-		cells?.length === width && filledCount(cells) * 2 >= width;
+	const canBeHeader = (cells, columns = width) =>
+		cells?.length === width && filledCount(cells) * 2 >= columns;
 
-	const data = rows.map(isData);
+	const data = full.map((i) => isData(rows[i]));
 	const start = data.findIndex(
 		(d, i) => d && data.slice(i, i + DATA_RUN).every(Boolean),
 	);
 	// Text only: the first row as wide as the table.
-	if (start === -1) return Math.max(0, rows.findIndex(canBeHeader)) + 1;
+	if (start === -1)
+		return (
+			Math.max(
+				0,
+				rows.findIndex((r) => canBeHeader(r)),
+			) + 1
+		);
 
-	let header = start - 1;
-	while (header >= 0 && filledCount(rows[header]) === 0) header--;
-	if (!canBeHeader(rows[header])) return start + 1;
-	const units = rows[header].filter((c) => UNIT.test(c)).length;
-	if (
-		units * 2 >= filledCount(rows[header]) &&
-		canBeHeader(rows[header - 1]) &&
-		!data[header - 1]
-	) {
-		header--;
-	}
-	return header + 1;
+	// The table may be narrower than the sheet.
+	const columns = filledCount(rows[full[start]]);
+	const above = rows[full[start - 1]];
+	if (!canBeHeader(above, columns)) return full[start] + 1;
+	const units = above.filter((c) => UNIT.test(c)).length;
+	const hasUnits =
+		units * 2 >= filledCount(above) &&
+		canBeHeader(rows[full[start - 2]], columns) &&
+		!data[start - 2];
+	return full[start - (hasUnits ? 2 : 1)] + 1;
 }
