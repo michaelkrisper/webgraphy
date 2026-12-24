@@ -325,7 +325,7 @@ export function visibleCsvTables({ series, datasets, xAxes }) {
 export function csvFileName(datasetName, suffix = "") {
 	const base =
 		datasetName
-			.replace(/\.(csv|tsv|txt|json|xlsx?)$/i, "")
+			.replace(/\.(csv|tsv|txt|json|xlsx?|ods)$/i, "")
 			// eslint-disable-next-line no-control-regex -- stripping them is the point
 			.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "_")
 			.trim() || "dataset";

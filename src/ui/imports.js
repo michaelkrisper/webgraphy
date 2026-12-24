@@ -179,7 +179,7 @@ async function openSource(file, type) {
 			previewOf(await previewSheetInWorker(bookId, sheet)),
 		parse: async (settings, sheet = "") => {
 			const csv = await sheetCsvInWorker(bookId, sheet);
-			const sheetFile = new File([csv], `${name}.csv`, { type: "text/csv" });
+			const sheetFile = new File([csv], name, { type: "text/csv" });
 			return parseDataInWorker(sheetFile, "csv", settings);
 		},
 		release: () => void closeWorkbookInWorker(bookId).catch(() => {}),
