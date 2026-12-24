@@ -1,6 +1,6 @@
 import { hasEntry, readText } from "./zip.js";
 import { BUILTIN_FORMATS, dateFormatter, isoDateText } from "./numberFormat.js";
-import { csvCell, SheetRows } from "./sheetRows.js";
+import { csvCell, MAX_COLUMNS, SheetRows } from "./sheetRows.js";
 import { XmlReader } from "./xml.js";
 
 /**
@@ -189,12 +189,13 @@ async function readSheet(zip, path, { strings, formats }) {
 		switch (xml.name) {
 			case "c":
 				if (xml.opens) {
-					const ref = xml.attr("r");
-					column = ref ? parseRef(ref).column : column + 1;
+					// Some programs leave the address out, or write a wrong one.
+					const { column: at } = parseRef(xml.attr("r") ?? "");
+					column = at < 0 ? column + 1 : at;
 					type = xml.attr("t") ?? "n";
 					style = xml.attr("s") ?? "";
 					value = "";
-				} else if (value !== "") {
+				} else if (value !== "" && column < MAX_COLUMNS) {
 					while (cells.length < column) cells.push("");
 					cells[column] = inline
 						? value
@@ -258,12 +259,16 @@ export async function openXlsx(zip) {
 	await forEachTag(zip, path, (xml) => {
 		if (!xml.opens) return;
 		if (xml.name === "workbookPr") {
-			date1904 = /^(1|true)$/.test(xml.attr("date1904") ?? "");
+			// Newer versions add a second one, without this setting.
+			date1904 ||= /^(1|true)$/.test(xml.attr("date1904") ?? "");
 		} else if (xml.name === "sheet") {
 			const id = xml.attr("id");
+			const part = relations.find((r) => r.id === id);
+			// The others are charts, macros and dialogs.
+			if (!id || (part && part.type !== "worksheet")) return;
 			sheets.push({
-				name: xml.attr("name") ?? "",
-				path: relations.find((r) => r.id === id)?.path,
+				name: unescapeText(xml.attr("name") ?? ""),
+				path: part?.path,
 			});
 		}
 	});

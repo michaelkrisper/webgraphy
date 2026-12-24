@@ -153,7 +153,8 @@ function timeFormatter(section) {
 					text += token;
 			}
 		}
-		return text;
+		// Formats leave room for a sign or bracket.
+		return text.trim();
 	};
 }
 
