@@ -284,6 +284,7 @@ describe("visibleCsvTables", () => {
 describe("csvFileName", () => {
 	it("drops the source extension and path-hostile characters", () => {
 		assert.equal(csvFileName("Sensors.csv"), "Sensors.csv");
+		assert.equal(csvFileName("Prices.ods"), "Prices.csv");
 		assert.equal(csvFileName("log.txt (group A)"), "log.txt (group A).csv");
 		assert.equal(csvFileName("a/b:c.xlsx", "-visible"), "a_b_c-visible.csv");
 		assert.equal(csvFileName("   "), "dataset.csv");
