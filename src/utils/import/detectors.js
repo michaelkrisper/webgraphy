@@ -103,6 +103,15 @@ export function detectDecimalPoint(fileContent, delimiter) {
 const MISSING =
 	/^(?:#?n\/?a|nan|null|none|undefined|[+-]?inf(?:inity)?|[-–—]+|\?+)$/i;
 
+/**
+ * How statistics mark values that are unknown or kept secret. On their own,
+ * they may be a column of flags.
+ */
+const WITHHELD = /^(?:\*+|\.+|…|:|\[[cuwxz]\])$/;
+
+/** @param {string} cell */
+const isPlaceholder = (cell) => MISSING.test(cell) || WITHHELD.test(cell);
+
 const DATE =
 	/^(\d{1,4})([-./])(\d{1,2})\2(\d{1,4})(?:(?:T|,?\s+)\d{1,2}:\d{2}(:\d{2}(?:[.,]\d+)?)?(?:\s*([ap]m))?)?$/i;
 
@@ -162,7 +171,7 @@ const isNativeDate = (v) => NATIVE_DATE.test(v) && !Number.isNaN(Date.parse(v));
  * @returns {boolean}
  */
 export function cellFitsType(cell, type, decimalPoint) {
-	if (cell === "" || MISSING.test(cell)) return true;
+	if (cell === "" || isPlaceholder(cell)) return true;
 	if (type === "numeric") return isNumberText(cell, decimalPoint === ",");
 	if (type === "date") return matchDate(cell) !== null || isNativeDate(cell);
 	return true;
@@ -178,13 +187,14 @@ export function cellFitsType(cell, type, decimalPoint) {
 export function detectColumnTypeAndFormat(values, decimalPoint) {
 	const filled = values.map((v) => v.trim()).filter((v) => v !== "");
 	if (filled.length === 0) return { type: "ignore" };
-	const known = filled.filter((v) => !MISSING.test(v));
+	const known = filled.filter((v) => !isPlaceholder(v));
 	/** @param {number} n */
 	const isMajority = (n) => n * 2 > known.length;
 
 	const isComma = decimalPoint === ",";
 	const numbers = known.filter((v) => isNumberText(v, isComma)).length;
-	if (known.length === 0 || isMajority(numbers)) {
+	const areFlags = known.length === 0 && filled.some((v) => WITHHELD.test(v));
+	if (isMajority(numbers) || (known.length === 0 && !areFlags)) {
 		return { type: "numeric", dateFormat: undefined };
 	}
 	const dates = known.map(matchDate).filter((m) => m !== null);

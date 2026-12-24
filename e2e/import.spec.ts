@@ -84,8 +84,7 @@ test("imports the chosen sheet of an XLSX workbook", async ({ page }) => {
 	const dialog = page.getByRole("dialog", { name: "book.xlsx" });
 	await expect(dialog).toBeVisible();
 	await dialog.getByLabel("Sheet:").selectOption("Second");
-	// The preview follows the sheet before the import uses it.
-	await expect(dialog.getByText("Beta").first()).toBeVisible();
+	// At once: the import has to wait for the sheet.
 	await confirmImport(page);
 
 	await expect(plotCanvas(page)).toHaveAttribute(

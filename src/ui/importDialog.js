@@ -122,6 +122,8 @@ export function openImportDialog(source, add) {
 	/** @type {string[]} */
 	let splitBy = [];
 	let importing = false;
+	/** @type {string | null} the sheet being loaded */
+	let loadingSheet = null;
 
 	const reset = () => {
 		delimiter = source.defaultDelimiter ?? detectDelimiter(preview, type);
@@ -171,7 +173,7 @@ export function openImportDialog(source, add) {
 	};
 
 	async function runImport() {
-		if (importing) return;
+		if (importing || loadingSheet !== null) return;
 		importing = true;
 		dialog.refresh();
 		const { comment, startRow, columns, xAxis } = reading();
@@ -203,15 +205,22 @@ export function openImportDialog(source, add) {
 
 	/** @param {string} name */
 	async function changeSheet(name) {
+		loadingSheet = name;
+		dialog.refresh();
 		try {
 			const next = await source.previewSheet?.(name);
-			if (!next) return;
-			({ preview, previewTruncated } = next);
-			sheet = name;
-			reset();
+			// Meanwhile another one may have been chosen.
+			if (loadingSheet !== name) return;
+			if (next) {
+				({ preview, previewTruncated } = next);
+				sheet = name;
+				reset();
+			}
 		} catch (error) {
+			if (loadingSheet !== name) return;
 			notifyFailure(`Could not load sheet "${name}" of "${source.name}"`, error);
 		}
+		loadingSheet = null;
 		dialog.refresh();
 	}
 
@@ -223,7 +232,7 @@ export function openImportDialog(source, add) {
 				"import-sheet",
 				"Sheet:",
 				source.sheets.map((name) => [name, name]),
-				sheet ?? "",
+				loadingSheet ?? sheet ?? "",
 				{
 					"aria-description": "Workbook sheet to import; the preview follows it",
 					onchange: (/** @type {Event} */ e) => void changeSheet(valueOf(e)),
@@ -495,7 +504,10 @@ export function openImportDialog(source, add) {
 						: [icon(Check, 16), "Import Data"],
 					"Imports the file with these settings as a new data source",
 					() => void runImport(),
-					{ disabled: importing, "aria-busy": importing },
+					{
+						disabled: importing || loadingSheet !== null,
+						"aria-busy": importing || loadingSheet !== null,
+					},
 				),
 			],
 		};

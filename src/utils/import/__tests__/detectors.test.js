@@ -81,6 +81,8 @@ describe("detectors", () => {
 			[["°C", "5", "6"], "numeric", undefined],
 			[["n/a", ""], "numeric", undefined],
 			[["1,234.5", "12 %"], "numeric", undefined],
+			[["*", ".", "[x]", ":", "1.5"], "numeric", undefined],
+			[["*", "", "**"], "categorical", undefined],
 			[["sensor-1", "sensor-2"], "categorical", undefined],
 			[["192.168.10.1"], "categorical", undefined],
 		])
