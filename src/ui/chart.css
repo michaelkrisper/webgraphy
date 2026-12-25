@@ -117,6 +117,8 @@
 }
 .legend-item {
 	display: flex;
+	/* A button is as wide as its text otherwise, however long. */
+	width: 100%;
 	align-items: center;
 	gap: 6px;
 	padding: 2px 8px;

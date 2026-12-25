@@ -189,3 +189,19 @@ test("the crosshair marks the samples it reads", async ({ page }) => {
 	await expect(page.locator(".chart-tooltip")).toBeHidden();
 	await expect.poll(colors).toBe(0);
 });
+
+test("the legend shortens long names", async ({ page }) => {
+	await emptyApp(page);
+	const name = "Population at the end of the year, carried forward from census";
+	await importCsv(
+		page,
+		"long.csv",
+		`t,"${name}"\n1,2\n2,3\n3,5`,
+		/1 data series/,
+	);
+
+	const legend = page.getByRole("region", { name: "Chart Legend" });
+	const box = await legend.boundingBox();
+	const entry = await legend.getByRole("button").boundingBox();
+	expect(entry?.width).toBeLessThanOrEqual(box?.width ?? 0);
+});

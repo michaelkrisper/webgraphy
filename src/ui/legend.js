@@ -48,6 +48,7 @@ function entry(series) {
 			key: id,
 			type: "button",
 			class: "legend-item",
+			title: name,
 			"data-hidden": !!hidden,
 			"aria-label": `Toggle visibility for ${name}`,
 			"aria-description": hidden
