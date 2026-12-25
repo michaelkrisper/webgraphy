@@ -8,7 +8,18 @@
  */
 import { DEFAULT_X_AXIS_ID, getAxisById } from "../../utils/axisId.js";
 import { getColumnIndex } from "../../utils/columns.js";
-/** @import { SeriesMetadata } from "./types.js" */
+
+/**
+ * @typedef {object} SeriesMetadata
+ * @property {SeriesConfig} series
+ * @property {Dataset} ds
+ * @property {YAxisConfig} axis
+ * @property {XAxisConfig} xAxis
+ * @property {number} xIdx
+ * @property {number} yIdx
+ * @property {{ data: Float32Array; refPoint: number; categoryLabels?: string[] }} xCol
+ * @property {{ data: Float32Array; refPoint: number; categoryLabels?: string[] }} yCol
+ */
 
 /**
  * Visible series resolved to their dataset, axes and x/y columns.

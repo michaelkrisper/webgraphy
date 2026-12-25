@@ -18,7 +18,7 @@ import {
 import { DEFAULT_X_AXIS_ID } from "../utils/axisId.js";
 import { getColumnIndex } from "../utils/columns.js";
 import { buildSeriesConfig, pickYAxisIdForColumn } from "../utils/series.js";
-import { el } from "./dom.js";
+import { el, part } from "./dom.js";
 import { icon, iconButton } from "./icon.js";
 import { once } from "./once.js";
 import { OPENS_POPOVER, toggleMenu } from "./popover.js";
@@ -219,13 +219,17 @@ function xAxisControls(dataset) {
 	);
 }
 
-/** @param {string} column @param {string} text */
-const nameField = (column, text) =>
+/** @param {Dataset} dataset @param {string} column */
+const isRenaming = ({ id }, column) =>
+	renaming?.datasetId === id && renaming.column === column;
+
+/** @param {string} column */
+const nameField = (column) =>
 	el("input", {
 		class: "col-chip-name",
 		"aria-label": `New name for ${column}`,
 		"aria-description": "Saved when you leave the field",
-		value: text,
+		value: renaming?.text,
 		oninput: (/** @type {Event} */ event) => {
 			const field = /** @type {HTMLInputElement} */ (event.target);
 			if (renaming) renaming.text = field.value;
@@ -247,13 +251,8 @@ function columnChip(dataset, column, formula, plotted) {
 	const [first] = plotted;
 	const calculated = formula !== undefined;
 	const chipClass = first ? "col-chip col-chip--plotted" : "col-chip";
-	if (renaming?.datasetId === dataset.id && renaming.column === column) {
-		return el(
-			"div",
-			{ key: column, class: chipClass },
-			nameField(column, renaming.text),
-		);
-	}
+	if (isRenaming(dataset, column))
+		return el("div", { class: chipClass }, nameField(column));
 	const effect = first
 		? "Plotted; removes its series from the chart"
 		: "Adds the column to the chart as a series";
@@ -264,7 +263,7 @@ function columnChip(dataset, column, formula, plotted) {
 	];
 	return el(
 		"div",
-		{ key: column, class: chipClass },
+		{ class: chipClass },
 		el(
 			"button",
 			{
@@ -329,42 +328,42 @@ function columnChip(dataset, column, formula, plotted) {
 
 /** @param {Dataset} dataset */
 function datasetCard(dataset) {
-	const { series } = graphStore.getState();
+	const { datasets, series, xAxes } = graphStore.getState();
 	const plotted = Map.groupBy(
 		series.filter((s) => s.sourceId === dataset.id),
 		(s) => s.yColumn,
 	);
+	const axis = xAxes.find((a) => a.id === xAxisIdOf(dataset));
 	return el(
 		"div",
 		{ key: dataset.id, class: "ds-card" },
-		el(
-			"div",
-			{ class: "ds-header" },
-			datasetHeader(dataset),
+		part("header", [dataset, datasets.length > 1, axis?.scale, axis?.xMode], () =>
 			el(
 				"div",
-				{ class: "ds-meta-row" },
+				{ class: "ds-header" },
+				datasetHeader(dataset),
 				el(
-					"span",
-					{ class: "sb-dataset-meta" },
-					`${dataset.rowCount.toLocaleString()} rows`,
+					"div",
+					{ class: "ds-meta-row" },
+					el(
+						"span",
+						{ class: "sb-dataset-meta" },
+						`${dataset.rowCount.toLocaleString()} rows`,
+					),
+					xAxisControls(dataset),
 				),
-				xAxisControls(dataset),
 			),
 		),
 		el(
 			"div",
 			{ class: "col-chip-grid" },
-			dataset.columns.map(
-				(column, i) =>
-					column !== dataset.xAxisColumn &&
-					columnChip(
-						dataset,
-						column,
-						dataset.data[i]?.formula,
-						plotted.get(column) ?? [],
-					),
-			),
+			dataset.columns.map((column, i) => {
+				if (column === dataset.xAxisColumn) return null;
+				const shown = plotted.get(column) ?? [];
+				return part(column, [dataset, isRenaming(dataset, column), ...shown], () =>
+					columnChip(dataset, column, dataset.data[i]?.formula, shown),
+				);
+			}),
 		),
 	);
 }

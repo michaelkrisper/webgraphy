@@ -1,7 +1,7 @@
 // Keeping the page in step with the stores. The app is a single page that is
 // never torn down, so views are plain module-level objects without lifecycle.
 
-import { patch } from "./dom.js";
+import { patch, settled } from "./dom.js";
 
 /**
  * @template S
@@ -52,7 +52,7 @@ export function schedule(job) {
  * @param {() => E} render
  */
 export function view(render) {
-	const node = render();
+	const node = settled(render());
 	const job = () => patch(node, render());
 	return { node, refresh: () => schedule(job) };
 }

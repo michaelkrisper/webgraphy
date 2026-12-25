@@ -1,4 +1,4 @@
-import { computeSnap } from "../chart/crosshair/index.js";
+import { computeSnap } from "../chart/crosshair/computeSnap.js";
 import { getAxisById } from "../utils/axisId.js";
 import { insideAxes, plotData, plotLayout } from "./plot.js";
 import { liveAxes } from "./viewport.js";

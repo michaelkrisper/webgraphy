@@ -2,7 +2,7 @@
 
 import { graphStore } from "../store/graphStore.js";
 import { legendLineWidth } from "../utils/lineWidth.js";
-import { el, svg } from "./dom.js";
+import { el, part, svg } from "./dom.js";
 import { plotLayout, plotSize } from "./plot.js";
 import { view, watch } from "./view.js";
 
@@ -45,7 +45,6 @@ function entry(series) {
 	return el(
 		"button",
 		{
-			key: id,
 			type: "button",
 			class: "legend-item",
 			title: name,
@@ -126,7 +125,7 @@ const { node, refresh } = view(() => {
 					},
 			onpointerdown: startDrag,
 		},
-		drawn.map(entry),
+		drawn.map((s) => part(s.id, [s], () => entry(s))),
 	);
 });
 watch(graphStore, (s) => [s.series, s.legendVisible, plotLayout()], refresh);

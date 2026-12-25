@@ -21,7 +21,7 @@ import {
 	usedYAxes,
 	yAxisSlot,
 } from "../utils/yAxisSlots.js";
-import { el, svg } from "./dom.js";
+import { el, part, svg } from "./dom.js";
 import { icon, iconButton } from "./icon.js";
 import { OPENS_POPOVER, toggleMenu } from "./popover.js";
 import { section } from "./section.js";
@@ -290,14 +290,14 @@ function columnSelect(series) {
 	);
 }
 
-/** @param {SeriesConfig} series */
-function seriesRow(series) {
+/**
+ * @param {SeriesConfig} series
+ * @param {YAxisConfig | undefined} axis with its settings in this row
+ */
+function seriesRow(series, axis) {
 	const state = graphStore.getState();
 	const { id, hidden = false } = series;
 	const name = nameOf(series);
-	const axis =
-		ownsYAxisRow(state.series, series) &&
-		state.yAxes.find((a) => a.id === series.yAxisId);
 	return el(
 		"div",
 		{ class: hidden ? "sc-row sc-row--hidden" : "sc-row" },
@@ -368,34 +368,53 @@ const columnHeads = () => {
 	);
 };
 
+/** @param {SeriesConfig} series */
+function listEntry(series) {
+	const { id } = series;
+	const {
+		series: all,
+		datasets,
+		yAxes,
+		setHighlightedSeries,
+	} = graphStore.getState();
+	const axis = ownsYAxisRow(all, series)
+		? yAxes.find((a) => a.id === series.yAxisId)
+		: undefined;
+	const dragged = drag?.id === id;
+	return part(
+		id,
+		[
+			series,
+			datasets,
+			all.length > 1,
+			dragged,
+			axis?.position,
+			axis?.showGrid,
+			axis?.scale,
+		],
+		() =>
+			el(
+				"li",
+				{
+					"data-series-id": id,
+					class: dragged ? "sb-series-row sb-series-row--ghost" : "sb-series-row",
+					onmouseenter: () => setHighlightedSeries(id),
+					onmouseleave: () => setHighlightedSeries(null),
+				},
+				seriesRow(series, axis),
+			),
+	);
+}
+
 function seriesTable() {
-	const { series, setHighlightedSeries } = graphStore.getState();
+	const { series } = graphStore.getState();
 	if (series.length === 0)
 		return el("p", { class: "sb-empty" }, "Add columns from data sources");
 	return el(
 		"div",
 		{ class: drag ? "sb-series-list--dragging" : null },
 		columnHeads(),
-		el(
-			"ul",
-			{ class: "sb-series-rows" },
-			rowsInOrder().map((s) =>
-				el(
-					"li",
-					{
-						key: s.id,
-						"data-series-id": s.id,
-						class:
-							drag?.id === s.id
-								? "sb-series-row sb-series-row--ghost"
-								: "sb-series-row",
-						onmouseenter: () => setHighlightedSeries(s.id),
-						onmouseleave: () => setHighlightedSeries(null),
-					},
-					seriesRow(s),
-				),
-			),
-		),
+		el("ul", { class: "sb-series-rows" }, rowsInOrder().map(listEntry)),
 	);
 }
 

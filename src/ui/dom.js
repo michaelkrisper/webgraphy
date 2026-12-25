@@ -17,13 +17,13 @@
 const NO_PROPS = {};
 /** The props an element was last given. @type {WeakMap<Element, Props>} */
 const propsOf = new WeakMap();
-/** Nodes kept by whoever made them; a patch places them but never looks inside.
- * @type {WeakSet<Node>} */
-const owned = new WeakSet();
-/** What stands in for an owned node that is on the page already: building a
- * new version of its surroundings must not tear it out.
- * @type {WeakMap<Node, Node>} */
-const standIns = new WeakMap();
+/**
+ * A piece of the tree that is only built when its inputs changed.
+ * @typedef {{ key: unknown, inputs: readonly unknown[], build: () => Element }} Part
+ */
+/** The part a node on the page was built from, or a comment stands in for.
+ * @type {WeakMap<Node, Part>} */
+const partOf = new WeakMap();
 
 /**
  * @template {keyof HTMLElementTagNameMap} T
@@ -71,48 +71,76 @@ function build(element, props, children) {
  * @returns {Node[]}
  */
 function toNodes(children) {
-	return /** @type {Leaf[]} */ (children.flat(Infinity)).map((child) =>
-		child instanceof Node
-			? owned.has(child) && child.isConnected
-				? standInFor(child)
-				: child
-			: new Text(child == null || typeof child === "boolean" ? "" : `${child}`),
-	);
+	return /** @type {Leaf[]} */ (children.flat(Infinity)).map((child) => {
+		if (!(child instanceof Node))
+			return new Text(
+				child == null || typeof child === "boolean" ? "" : `${child}`,
+			);
+		// A kept node may be on the page: building a new version of its
+		// surroundings must not tear it out.
+		const kept = partOf.get(child);
+		return kept && !(child instanceof Comment) ? standInFor(kept) : child;
+	});
 }
 
-/** @param {Node} node */
-function standInFor(node) {
+/** @param {Part} part */
+function standInFor(part) {
 	const standIn = new Comment();
-	standIns.set(standIn, node);
+	partOf.set(standIn, part);
 	return standIn;
 }
 
 /**
- * A subtree that is taken over as built, with the owned nodes it is to hold.
- * @param {Node} node
+ * An entry of a list, only built again when one of the inputs is not the same
+ * as before. Everything `build` reads and that can change belongs to them.
+ * Only inside of a `view`.
+ * @param {unknown} key
+ * @param {readonly unknown[]} inputs
+ * @param {() => Element} build
+ * @returns {Node}
  */
-function settled(node) {
+export const part = (key, inputs, build) => standInFor({ key, inputs, build });
+
+/** @param {Part} part */
+function built(part) {
+	const node = part.build();
+	partOf.set(node, part);
+	return node;
+}
+
+/** @param {Part | undefined} before @param {Part} after */
+const isCurrent = (before, after) =>
+	before?.inputs.length === after.inputs.length &&
+	after.inputs.every((input, i) => Object.is(input, before.inputs[i]));
+
+/**
+ * A subtree that is taken over as built, with its parts put in place.
+ * @template {Node} N
+ * @param {N} node
+ * @returns {N}
+ */
+export function settled(node) {
 	const comments = document.createTreeWalker(node, NodeFilter.SHOW_COMMENT);
 	/** @type {Comment[]} */
 	const found = [];
 	while (comments.nextNode())
 		found.push(/** @type {Comment} */ (comments.currentNode));
 	for (const comment of found) {
-		const kept = standIns.get(comment);
-		if (kept) comment.replaceWith(kept);
+		const part = partOf.get(comment);
+		if (part) comment.replaceWith(settled(built(part)));
 	}
 	return node;
 }
 
 /**
  * Marks a node as kept by its creator: patches of the surrounding tree move it
- * around but leave its attributes and content alone.
- * @template {Node} N
+ * around but leave its attributes and content alone. Only inside of a `view`.
+ * @template {Element} N
  * @param {N} node
  * @returns {N}
  */
 export function own(node) {
-	owned.add(node);
+	partOf.set(node, { key: node, inputs: [], build: () => node });
 	return node;
 }
 
@@ -192,7 +220,8 @@ export function patch(live, next) {
 
 /** @param {Node} node */
 const keyOf = (node) =>
-	node instanceof Element ? propsOf.get(node)?.key : undefined;
+	partOf.get(node)?.key ??
+	(node instanceof Element ? propsOf.get(node)?.key : undefined);
 
 /**
  * An open popover sits in the page wherever its opener is, and is not part of
@@ -211,7 +240,7 @@ function patchChildren(parent, wanted) {
 	/** @type {Node[]} */
 	const inOrder = [];
 	for (const node of parent.childNodes) {
-		if (owned.has(node) || isGuest(node)) continue;
+		if (isGuest(node)) continue;
 		const key = keyOf(node);
 		if (key === undefined) inOrder.push(node);
 		else keyed.set(key, node);
@@ -219,11 +248,15 @@ function patchChildren(parent, wanted) {
 
 	let position = 0;
 	const result = wanted.map((next) => {
-		const kept = standIns.get(next) ?? (owned.has(next) ? next : undefined);
-		if (kept) return kept;
 		const key = keyOf(next);
 		const live = key === undefined ? inOrder[position++] : keyed.get(key);
+		const part = partOf.get(next);
+		if (part) {
+			if (live && isCurrent(partOf.get(live), part)) return live;
+			next = built(part);
+		}
 		if (live?.nodeName !== next.nodeName) return settled(next);
+		if (part) partOf.set(live, part);
 		if (live instanceof Text) {
 			const text = /** @type {Text} */ (next).data;
 			if (live.data !== text) live.data = text;
