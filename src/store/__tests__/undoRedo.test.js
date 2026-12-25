@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import { persistence } from "../../services/persistence.js";
 import {
+	flushPendingSaves,
 	graphHistoryStore,
 	graphStore,
 	latestHistoryId,
@@ -21,6 +22,11 @@ import {
 
 const past = () => graphHistoryStore.getState().past;
 const future = () => graphHistoryStore.getState().future;
+/** Saves, and returns what the last call of this kind wrote. */
+const lastSaved = (method) => {
+	void flushPendingSaves();
+	return persistence[method].mock.calls.at(-1)?.arguments[0];
+};
 
 beforeEach(() => {
 	resetWorkspace();
@@ -32,12 +38,11 @@ describe("undo/redo", () => {
 	it("undoes and redoes adding a dataset", () => {
 		store().addDataset(makeDataset("ds-1", { name: "foo" }));
 		assert.equal(past().at(-1)?.label, "add dataset 'foo'");
+		assert.equal(lastSaved("saveDataset"), store().datasets[0]);
 
 		store().undo();
 		assert.equal(store().datasets.length, 0);
-		assert.deepEqual(persistence.deleteDataset.mock.calls.at(-1).arguments, [
-			"ds-1",
-		]);
+		assert.equal(lastSaved("deleteDataset"), "ds-1");
 		assert.equal(future().at(-1)?.label, "add dataset 'foo'");
 
 		store().redo();
@@ -45,6 +50,7 @@ describe("undo/redo", () => {
 			store().datasets.map((d) => d.id),
 			["ds-1"],
 		);
+		assert.equal(lastSaved("saveDataset"), store().datasets[0]);
 		assert.equal(persistence.saveDataset.mock.callCount(), 2);
 	});
 
@@ -52,12 +58,11 @@ describe("undo/redo", () => {
 		store().addDataset(makeDataset("ds-1", { name: "foo" }));
 		store().addSeries(makeSeries("s1"));
 		const ds = store().datasets[0];
+		assert.equal(lastSaved("saveDataset"), ds);
 		persistence.saveDataset.mock.resetCalls();
 
 		store().removeDataset("ds-1");
-		assert.deepEqual(persistence.deleteDataset.mock.calls.at(-1).arguments, [
-			"ds-1",
-		]);
+		assert.equal(lastSaved("deleteDataset"), "ds-1");
 		assert.equal(store().datasets.length, 0);
 		assert.equal(past().at(-1)?.label, "delete dataset 'foo'");
 
@@ -69,14 +74,12 @@ describe("undo/redo", () => {
 			store().series.map((s) => s.id),
 			["s1"],
 		);
-		assert.deepEqual(persistence.saveDataset.mock.calls.at(-1).arguments, [ds]);
+		assert.equal(lastSaved("saveDataset"), ds);
 
 		persistence.deleteDataset.mock.resetCalls();
 		store().redo();
 		assert.equal(store().datasets.length, 0);
-		assert.deepEqual(persistence.deleteDataset.mock.calls.at(-1).arguments, [
-			"ds-1",
-		]);
+		assert.equal(lastSaved("deleteDataset"), "ds-1");
 	});
 
 	it("restores the x range of a dataset that comes back but keeps other viewports", () => {
@@ -281,15 +284,12 @@ describe("undo/redo", () => {
 		store().renameColumn("ds-1", "Value", "Speed");
 		assert.equal(store().series[0].yColumn, "Speed");
 		store().updateDataset("ds-1", { xAxisId: "axis-3" });
-
-		persistence.saveDataset.mock.resetCalls();
+		assert.equal(lastSaved("saveDataset"), store().datasets[0]);
 		store().undo();
 		store().undo();
 		assert.equal(store().datasets[0], original);
 		assert.equal(store().series[0].yColumn, "Value");
-		assert.deepEqual(persistence.saveDataset.mock.calls.at(-1).arguments, [
-			original,
-		]);
+		assert.equal(lastSaved("saveDataset"), original);
 	});
 
 	it("undoes adding and removing a calculated column", async () => {
@@ -312,9 +312,7 @@ describe("undo/redo", () => {
 		store().undo();
 		assert.equal(store().datasets[0], withCalc);
 		assert.equal(store().series[0].yColumn, "Double");
-		assert.deepEqual(persistence.saveDataset.mock.calls.at(-1).arguments, [
-			withCalc,
-		]);
+		assert.equal(lastSaved("saveDataset"), withCalc);
 
 		store().undo();
 		store().undo();

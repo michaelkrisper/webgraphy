@@ -1,7 +1,7 @@
 // The page: puts its parts together, loads the saved workspace and listens
 // for the keys that are not the chart's.
 
-import { graphStore } from "../store/graphStore.js";
+import { flushPendingSaves, graphStore } from "../store/graphStore.js";
 import {
 	hasKey,
 	isEditableTarget,
@@ -25,6 +25,11 @@ export async function start() {
 	document.body.append(toaster);
 	acceptFiles();
 	addEventListener("keydown", onKeyDown);
+	// Writing takes a moment, which "beforeunload" does not always leave.
+	document.addEventListener("visibilitychange", () => {
+		if (document.hidden) void flushPendingSaves();
+	});
+	addEventListener("beforeunload", () => void flushPendingSaves());
 
 	// Saved state that cannot be shown would fail again after every reload, so
 	// until it is on screen a failure offers to delete it.

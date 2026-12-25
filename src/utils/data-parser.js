@@ -1,6 +1,7 @@
 // Data Parser (v0.5.0 - Main Thread)
 
 /** @import { DataColumn, ParsedDataset } from "../services/persistence.js" */
+import { isTimeColumn } from "./columns.js";
 import { processRawColumn } from "./data-processing.js";
 
 import { parseCSV, splitCSVLine } from "./csv-parser.js";
@@ -157,10 +158,7 @@ function buildDatasets(
 				const config = configByName.get(colName);
 				const isDate =
 					config?.type === "date" ||
-					(!config?.type &&
-						(colIdx === 0 ||
-							colName.toLowerCase().includes("time") ||
-							colName.toLowerCase().includes("date")));
+					(!config?.type && (colIdx === 0 || isTimeColumn(colName)));
 				/** @type {string[] | undefined} */
 				let categoryLabels;
 				if (config?.type === "categorical") {

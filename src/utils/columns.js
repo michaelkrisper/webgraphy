@@ -20,6 +20,24 @@ export function getColumnIndex(ds, columnName) {
 	return ds.columns.findIndex((c) => c.endsWith(`: ${columnName}`));
 }
 
+/** @param {string} name */
+export const isTimeColumn = (name) => /time|date/i.test(name);
+
+/** @param {string[]} columns */
+export const timeColumnIndex = (columns) => columns.findIndex(isTimeColumn);
+
+/**
+ * A column without any number has the bounds {Infinity, -Infinity}. No axis can
+ * show that, and it does not survive saving.
+ * @param {{ min: number, max: number }} [range]
+ * @returns {range is { min: number, max: number }}
+ */
+export const isFiniteRange = (range) =>
+	!!range &&
+	Number.isFinite(range.min) &&
+	Number.isFinite(range.max) &&
+	range.min <= range.max;
+
 /**
  * How an x axis shows this column: categories, dates, or plain numbers.
  * @param {DataColumn} [col]

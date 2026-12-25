@@ -9,8 +9,7 @@ import { secureRandom } from "../utils/random.js";
  */
 
 export const RESOLUTION_SECONDS = 60;
-/** Fixed id, so saved demo data from builds before the `demo` flag is recognised. */
-export const DEMO_DATASET_ID = "demo-dataset";
+const DEMO_DATASET_ID = "demo-dataset";
 
 /** @returns {Dataset} */
 export function generateDemoDataset(rowCount = 10000) {

@@ -191,7 +191,7 @@ test("the crosshair marks the samples it reads", async ({ page }) => {
 });
 
 test("the legend shortens long names", async ({ page }) => {
-	await emptyApp(page);
+	await deleteData(page);
 	const name = "Population at the end of the year, carried forward from census";
 	await importCsv(
 		page,

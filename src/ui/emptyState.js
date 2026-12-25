@@ -86,7 +86,7 @@ const { node, refresh } = view(() => {
 						{
 							type: "button",
 							"aria-description": "Loads a sample dataset with series to explore",
-							onclick: () => void graphStore.getState().loadDemoData(),
+							onclick: () => graphStore.getState().loadDemoData(),
 						},
 						"Load demo data",
 					),

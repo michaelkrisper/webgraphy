@@ -11,11 +11,11 @@
  *   ...   column data: raw little-endian Float32 values, each column at the
  *         `offset` its header entry names (relative to this section)
  */
-/** @import { GraphSnapshot } from "../store/graphStore.js" */
+/** @import { Workspace } from "../store/graphStore.js" */
 import { logger } from "../utils/logger.js";
 import * as z from "../utils/schema.js";
 import { APP_VERSION } from "../version.js";
-/** @import { DataColumn, Dataset } from "./persistence.js" */
+/** @import { DataColumn } from "./persistence.js" */
 import { ConfigSchema, parseViewport } from "./persistenceSchemas.js";
 
 export const SESSION_FORMAT_VERSION = 1;
@@ -69,7 +69,7 @@ const HeaderSchema = z.object({
  */
 
 /**
- * @typedef {Omit<GraphSnapshot, "datasets"> & { datasets: Dataset[] }} SessionContent
+ * @typedef {Workspace} SessionContent
  */
 
 /**

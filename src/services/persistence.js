@@ -1,5 +1,6 @@
 import { dismissNotification, notify } from "../store/notificationStore.js";
 /** @import { AxisScale } from "../utils/axisScale.js" */
+import { timeColumnIndex } from "../utils/columns.js";
 import { logger } from "../utils/logger.js";
 import { markErrorReported } from "./globalErrors.js";
 import { deleteDB, openDB } from "./idb.js";
@@ -272,23 +273,13 @@ function fixDatasetTypes(dataset) {
 		}
 		if (col.refPoint === undefined) col.refPoint = 0;
 	}
-	if (dataset.xAxisColumn === undefined) {
-		const potentialX =
-			dataset.columns.find((c) => {
-				const lower = c.toLowerCase();
-				return lower.includes("time") || lower.includes("date");
-			}) || dataset.columns[0];
-		dataset.xAxisColumn = potentialX;
-	}
-	if (dataset.xAxisId === undefined) dataset.xAxisId = "axis-1";
+	dataset.xAxisColumn ??=
+		dataset.columns[Math.max(0, timeColumnIndex(dataset.columns))];
+	dataset.xAxisId ??= "axis-1";
+	// Before the flag demo data was known by its id, copies had a number.
+	if (/^demo-dataset(-|$)/.test(dataset.id)) dataset.demo = true;
 	return dataset;
 }
-
-const DATASET_DEBOUNCE_MS = 300;
-/** @type {Map<string, Dataset>} */
-const pendingDatasets = new Map();
-/** @type {Map<string, ReturnType<typeof setTimeout>>} */
-const datasetTimers = new Map();
 
 /**
  * @param {string} key
@@ -306,39 +297,6 @@ async function putAppState(key, state, label) {
 		logger.error("Failed to save state", { label, error });
 		reportStateSaveError(error);
 	}
-}
-
-/**
- * Writes one dataset in its own transaction; returns whether it persisted.
- * @param {Dataset} ds
- * @param {string} label
- * @returns {Promise<boolean>}
- */
-async function writeDataset(ds, label) {
-	if (writerLockPending) await writerLockPending;
-	if (!writesEnabled) return false;
-	try {
-		const db = await getDB();
-		await db.put(DATASET_STORE, ds);
-		requestPersistentStorage();
-		return true;
-	} catch (e) {
-		logger.error(label, { error: e });
-		reportDatasetSaveError(ds.name, e);
-		return false;
-	}
-}
-
-/**
- * @param {string} id
- * @returns {Promise<void>}
- */
-async function flushDataset(id) {
-	const ds = pendingDatasets.get(id);
-	datasetTimers.delete(id);
-	pendingDatasets.delete(id);
-	if (!ds) return;
-	if (await writeDataset(ds, "saveDataset failed")) emitStorageChange();
 }
 
 export const persistence = {
@@ -371,44 +329,24 @@ export const persistence = {
 		}
 	},
 	/**
+	 * In a transaction of its own: a shared one would abort every write when a
+	 * single dataset exceeds the quota.
 	 * @param {Dataset} dataset
 	 * @returns {Promise<void>}
 	 */
 	async saveDataset(dataset) {
+		if (writerLockPending) await writerLockPending;
 		if (!writesEnabled) return;
-		pendingDatasets.set(dataset.id, dataset);
-		const existing = datasetTimers.get(dataset.id);
-		if (existing) clearTimeout(existing);
-		datasetTimers.set(
-			dataset.id,
-			setTimeout(() => flushDataset(dataset.id), DATASET_DEBOUNCE_MS),
-		);
-	},
-	/** @returns {Promise<void>} */
-	async flushAll() {
-		const ids = [...datasetTimers.keys()];
-		if (ids.length === 0) return;
-
-		/** @type {Dataset[]} */
-		const datasetsToSave = [];
-		for (const id of ids) {
-			const t = datasetTimers.get(id);
-			if (t) clearTimeout(t);
-			datasetTimers.delete(id);
-
-			const ds = pendingDatasets.get(id);
-			pendingDatasets.delete(id);
-			if (ds) datasetsToSave.push(ds);
+		try {
+			const db = await getDB();
+			await db.put(DATASET_STORE, dataset);
+		} catch (error) {
+			logger.error("saveDataset failed", { error });
+			reportDatasetSaveError(dataset.name, error);
+			return;
 		}
-
-		if (datasetsToSave.length === 0) return;
-
-		// One transaction per dataset: a shared one would abort every write
-		// when a single dataset exceeds the quota.
-		const results = await Promise.all(
-			datasetsToSave.map((ds) => writeDataset(ds, "flushAll failed")),
-		);
-		if (results.some(Boolean)) emitStorageChange();
+		requestPersistentStorage();
+		emitStorageChange();
 	},
 	/** @returns {Promise<Dataset[]>} */
 	async getAllDatasets() {
@@ -421,14 +359,8 @@ export const persistence = {
 	 * @returns {Promise<void>}
 	 */
 	async deleteDataset(id) {
-		const timer = datasetTimers.get(id);
-		if (timer) clearTimeout(timer);
-		datasetTimers.delete(id);
-		pendingDatasets.delete(id);
 		if (writerLockPending) await writerLockPending;
 		if (!writesEnabled) return;
-		// Callers fire and forget, so a failure must not escape as an unhandled
-		// rejection.
 		try {
 			const db = await getDB();
 			await db.delete(DATASET_STORE, id);
@@ -457,20 +389,6 @@ export const persistence = {
 	 */
 	saveConfig(state) {
 		return putAppState(CONFIG_KEY, state, "config");
-	},
-	/**
-	 * @param {AppState} state
-	 * @returns {Promise<void>}
-	 */
-	async saveAppState(state) {
-		await Promise.all([
-			persistence.saveViewport({ xAxes: state.xAxes, yAxes: state.yAxes }),
-			persistence.saveConfig({
-				series: state.series,
-				legendVisible: state.legendVisible,
-				crosshairVisible: state.crosshairVisible,
-			}),
-		]);
 	},
 	/**
 	 * Resolves `null` for absent or invalid state, but rejects when storage
@@ -515,7 +433,11 @@ export const persistence = {
 					crosshairVisible: true,
 				};
 				try {
-					await persistence.saveAppState(migrated);
+					const { xAxes, yAxes, ...config } = migrated;
+					await Promise.all([
+						persistence.saveViewport({ xAxes, yAxes }),
+						persistence.saveConfig(config),
+					]);
 					// Only once the migrated copy was written, never from a
 					// read-only tab.
 					if (writesEnabled) await db.delete(APP_STATE_STORE, LEGACY_KEY);
@@ -528,21 +450,6 @@ export const persistence = {
 		}
 		return null;
 	},
-	/** @returns {Promise<void>} */
-	async clearAppState() {
-		if (writerLockPending) await writerLockPending;
-		if (!writesEnabled) return;
-		try {
-			const db = await getDB();
-			await Promise.all([
-				db.delete(APP_STATE_STORE, VIEWPORT_KEY),
-				db.delete(APP_STATE_STORE, CONFIG_KEY),
-				db.delete(APP_STATE_STORE, LEGACY_KEY),
-			]);
-		} catch (error) {
-			logger.error("Failed to clear state", { error });
-		}
-	},
 	/**
 	 * Deletes everything WebGraphy keeps in this browser — the IndexedDB
 	 * database and its localStorage keys — as the way out of a crash caused
@@ -554,9 +461,6 @@ export const persistence = {
 	 */
 	async resetAll(onBlocked) {
 		writesEnabled = false;
-		for (const t of datasetTimers.values()) clearTimeout(t);
-		datasetTimers.clear();
-		pendingDatasets.clear();
 		clearLocalStorage();
 		const opening = dbPromise;
 		dbPromise = null;
@@ -680,13 +584,4 @@ if (typeof window !== "undefined") {
 		globalThis.navigator?.locks
 	);
 	if (locks) claimWriterLock(locks);
-
-	// "hidden" fires before unload and still allows async IndexedDB writes to
-	// run, which beforeunload does not reliably guarantee.
-	document.addEventListener("visibilitychange", () => {
-		if (document.visibilityState === "hidden") persistence.flushAll();
-	});
-	window.addEventListener("beforeunload", () => {
-		persistence.flushAll();
-	});
 }
