@@ -46,10 +46,11 @@ const JSON_PREVIEW_ROWS = 50;
  * @property {"csv" | "json" | "excel"} type
  * @property {string} preview
  * @property {boolean} previewTruncated `preview` holds only the start of the data
+ * @property {string} [previewTail] its last lines then, if known
  * @property {string} [defaultDelimiter] instead of detecting it, e.g. for .tsv
  * @property {string[]} [sheets]
  * @property {string} [selectedSheet]
- * @property {(sheet: string) => Promise<Pick<Source, "preview" | "previewTruncated">>} [previewSheet]
+ * @property {(sheet: string) => Promise<Pick<Source, "preview" | "previewTruncated" | "previewTail">>} [previewSheet]
  * @property {(settings: ImportSettings, sheet?: string) => Promise<ParsedDataset[]>} parse
  * @property {() => void} [release]
  */
@@ -151,12 +152,13 @@ async function openSource(file, type) {
 		return { name, type, ...head, parse };
 	}
 	if (type === "csv") {
-		const { text, truncated } = await readTextHead(file);
+		const { text, truncated, tail } = await readTextHead(file);
 		return {
 			name,
 			type,
 			preview: text,
 			previewTruncated: truncated,
+			previewTail: tail,
 			defaultDelimiter: defaultDelimiterFor(name),
 			parse,
 		};
@@ -168,6 +170,7 @@ async function openSource(file, type) {
 	const previewOf = (result) => ({
 		preview: result.preview ?? "",
 		previewTruncated: !!result.previewTruncated,
+		previewTail: result.previewTail,
 	});
 	return {
 		name,

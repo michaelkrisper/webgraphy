@@ -1,4 +1,5 @@
 /** @import { SheetCsv } from "../utils/spreadsheet/sheetRows.js" */
+import { PREVIEW_TAIL_LENGTH } from "../utils/importFile.js";
 import { openWorkbook } from "../utils/spreadsheet/workbook.js";
 /** @import { SheetSource } from "../utils/spreadsheet/workbook.js" */
 
@@ -20,6 +21,7 @@ import { openWorkbook } from "../utils/spreadsheet/workbook.js";
  * @property {string} [selectedSheet]
  * @property {string} [preview]
  * @property {boolean} [previewTruncated]
+ * @property {string} [previewTail] the last lines, if the preview lacks them
  * @property {Blob} [csv]
  * @property {string} [error]
  */
@@ -73,10 +75,12 @@ function readSheet(bookId, sheetName) {
  */
 async function sheetPreview(bookId, sheetName) {
 	const { csv, headEnd } = await readSheet(bookId, sheetName);
+	const end = headEnd < csv.length ? csv.slice(-PREVIEW_TAIL_LENGTH) : "";
 	return {
 		selectedSheet: sheetName,
 		preview: csv.slice(0, headEnd),
 		previewTruncated: headEnd < csv.length,
+		previewTail: end.slice(end.indexOf("\n") + 1),
 	};
 }
 

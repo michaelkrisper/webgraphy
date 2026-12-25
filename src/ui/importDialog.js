@@ -108,7 +108,7 @@ const choice = (id, label, options, value, props) =>
  */
 export function openImportDialog(source, add) {
 	const { type } = source;
-	let { preview, previewTruncated } = source;
+	let { preview, previewTruncated, previewTail } = source;
 	let sheet = source.selectedSheet;
 	let delimiter = "";
 	let decimalPoint = "";
@@ -166,9 +166,10 @@ export function openImportDialog(source, add) {
 			startRow,
 			comment,
 			previewTruncated,
+			previewTail,
 		);
-		const columns = configure(data, overrides, decimalPoint, type);
-		const xAxis = getPreferredXAxisColumn(columns, chosenXAxis);
+		const columns = configure(data, overrides, decimalPoint);
+		const xAxis = getPreferredXAxisColumn(columns, chosenXAxis, data);
 		return { comment, startRow, data, columns, xAxis };
 	};
 
@@ -212,7 +213,7 @@ export function openImportDialog(source, add) {
 			// Meanwhile another one may have been chosen.
 			if (loadingSheet !== name) return;
 			if (next) {
-				({ preview, previewTruncated } = next);
+				({ preview, previewTruncated, previewTail } = next);
 				sheet = name;
 				reset();
 			}

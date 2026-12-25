@@ -77,11 +77,12 @@ describe("handleExcelRequest", () => {
 	it("limits the preview to the first rows but exports the whole sheet", async () => {
 		const rows = [["n"]];
 		for (let i = 0; i < PREVIEW_ROWS + 20; i++) rows.push([i]);
-		const { bookId, preview, previewTruncated } = await openBook(
+		const { bookId, preview, previewTruncated, previewTail } = await openBook(
 			await workbookFile({ Big: rows }),
 		);
 		assert.equal(previewTruncated, true);
 		assert.equal(preview?.split("\n").length, PREVIEW_ROWS);
+		assert.equal(previewTail?.split("\n").at(-1), String(PREVIEW_ROWS + 19));
 
 		const res = await send({
 			action: "csv",

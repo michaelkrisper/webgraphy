@@ -16,6 +16,7 @@ import { detectColumnTypeAndFormat } from "./detectors.js";
  * @property {number | null} gapStart
  * @property {number} totalRows
  * @property {string[][]} [sample] Rows from all over the preview text, for type detection.
+ * @property {string[][]} [tail] Last rows of the data that `rows` lack; undefined if not known.
  */
 
 const SAMPLE_ROWS = 200;
@@ -51,6 +52,8 @@ export function generatePreviewData(
 	commentChar,
 	/** `fileContent` is only the start of the data, so its tail is not the file's. */
 	truncated = false,
+	/** The last lines of the data, if `fileContent` lacks them. */
+	tailContent = "",
 ) {
 	const HEAD = 25;
 	const TAIL = 25;
@@ -90,6 +93,7 @@ export function generatePreviewData(
 				skippedLines: [],
 				gapStart,
 				totalRows,
+				tail: truncated ? undefined : [],
 			};
 		} catch {
 			return {
@@ -125,36 +129,40 @@ export function generatePreviewData(
 	const rows = keptLines.map(toCells);
 	const step = Math.max(1, Math.ceil(allDataLines.length / SAMPLE_ROWS));
 	const sample = allDataLines.filter((_, i) => i % step === 0).map(toCells);
+	const tail =
+		truncated && !tailContent
+			? undefined
+			: contentRecords(tailContent, delimiter, commentChar).map(toCells);
 
-	return { headers, rows, skippedLines, gapStart, totalRows, sample };
+	return { headers, rows, skippedLines, gapStart, totalRows, sample, tail };
 }
+
+/**
+ * The filled cells of a column.
+ * @param {readonly (Record<string, unknown> | string[])[]} rows
+ * @param {Pick<ColumnConfig, "index" | "name">} column
+ */
+const filledCells = (rows, { index, name }) =>
+	rows
+		.map((row) => String((Array.isArray(row) ? row[index] : row[name]) ?? ""))
+		.map((cell) => cell.trim())
+		.filter((cell) => cell !== "");
 
 /**
  * @param {PreviewData} previewData
  * @param {Record<number, Partial<ColumnConfig>>} columnOverrides
  * @param {string} decimalPoint
- * @param {"csv" | "json" | "excel"} fileType
  * @returns {ColumnConfig[]}
  */
 export function generateColumnConfigs(
 	previewData,
 	columnOverrides,
 	decimalPoint,
-	fileType,
 ) {
 	return previewData.headers.map((name, index) => {
 		const override = columnOverrides[index];
-
-		const values =
-			fileType === "json"
-				? /** @type {Record<string, unknown>[]} */ (previewData.rows).map(
-						(row) => row[name],
-					)
-				: (previewData.sample ?? /** @type {string[][]} */ (previewData.rows)).map(
-						(row) => row[index],
-					);
 		const { type: autoType, dateFormat: autoFormat } = detectColumnTypeAndFormat(
-			values.map((v) => String(v ?? "")),
+			filledCells(previewData.sample ?? previewData.rows, { index, name }),
 			decimalPoint,
 		);
 
@@ -173,11 +181,49 @@ export function generateColumnConfigs(
 }
 
 /**
+ * Whether a column says the same in every row, as far as one can tell. The end
+ * counts too: a table sorted by quarter starts with many equal ones. A note
+ * below the table does not.
+ * @param {PreviewData} data
+ * @param {ColumnConfig} column
+ * @returns {boolean}
+ */
+function isConstant(data, column) {
+	if (!data.tail) return false;
+	const cells = filledCells(data.sample ?? data.rows, column);
+	const last = filledCells(data.tail, column);
+	return (
+		cells.every((cell) => cell === cells[0]) &&
+		last.filter((cell) => cell === cells[0]).length * 2 >= last.length
+	);
+}
+
+const YEAR_NAME = /years?\b|jahre?\b/i;
+const YEAR = /^(?:1[5-9]|2[01])\d\d$/;
+
+/**
+ * @param {PreviewData} data
+ * @param {ColumnConfig} column
+ * @returns {boolean}
+ */
+const holdsYears = (data, column) =>
+	column.type === "numeric" &&
+	YEAR_NAME.test(column.name) &&
+	filledCells(data.sample ?? data.rows, column).every((c) => YEAR.test(c));
+
+/**
+ * The chosen column, or else the first one with dates, with years, or with
+ * anything that is not the same in every row.
  * @param {ColumnConfig[]} columnConfigs
  * @param {string | null} xAxisColumnOverride
+ * @param {PreviewData} data
  * @returns {string}
  */
-export function getPreferredXAxisColumn(columnConfigs, xAxisColumnOverride) {
+export function getPreferredXAxisColumn(
+	columnConfigs,
+	xAxisColumnOverride,
+	data,
+) {
 	const nonIgnored = columnConfigs.filter((c) => c.type !== "ignore");
 	if (
 		xAxisColumnOverride &&
@@ -185,7 +231,11 @@ export function getPreferredXAxisColumn(columnConfigs, xAxisColumnOverride) {
 	) {
 		return xAxisColumnOverride;
 	}
-	return (
-		nonIgnored.find((c) => c.type === "date")?.name || nonIgnored[0]?.name || ""
-	);
+	const varying = nonIgnored.filter((c) => !isConstant(data, c));
+	const best =
+		varying.find((c) => c.type === "date") ??
+		varying.find((c) => holdsYears(data, c)) ??
+		varying[0] ??
+		nonIgnored[0];
+	return best?.name ?? "";
 }

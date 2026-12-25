@@ -74,7 +74,7 @@ describe("preview", () => {
 				gapStart: null,
 				totalRows: 1,
 			};
-			const configs = generateColumnConfigs(previewData, {}, ".", "csv");
+			const configs = generateColumnConfigs(previewData, {}, ".");
 			assert.deepEqual(configs, [
 				{ index: 0, name: "Col1", type: "numeric", dateFormat: undefined },
 			]);
@@ -91,7 +91,6 @@ describe("preview", () => {
 				previewData,
 				{ 0: { type: "categorical" } },
 				".",
-				"csv",
 			);
 			assert.deepEqual(configs, [
 				{ index: 0, name: "Col1", type: "categorical", dateFormat: undefined },
@@ -108,7 +107,7 @@ describe("preview", () => {
 				gapStart: null,
 				totalRows: 3,
 			};
-			const configs = generateColumnConfigs(previewData, {}, ".", "csv");
+			const configs = generateColumnConfigs(previewData, {}, ".");
 			assert.deepEqual(configs, [
 				{ index: 0, name: "Col1", type: "numeric", dateFormat: undefined },
 			]);
@@ -121,7 +120,7 @@ describe("preview", () => {
 				gapStart: null,
 				totalRows: 2,
 			};
-			const configs = generateColumnConfigs(previewData, {}, ".", "csv");
+			const configs = generateColumnConfigs(previewData, {}, ".");
 			assert.deepEqual(configs, [
 				{ index: 0, name: "Datum", type: "date", dateFormat: "DD.MM.YYYY" },
 			]);
@@ -134,7 +133,7 @@ describe("preview", () => {
 				gapStart: null,
 				totalRows: 3,
 			};
-			const configs = generateColumnConfigs(previewData, {}, ".", "csv");
+			const configs = generateColumnConfigs(previewData, {}, ".");
 			assert.deepEqual(configs, [
 				{ index: 0, name: "Col1", type: "ignore", dateFormat: undefined },
 			]);
@@ -142,19 +141,62 @@ describe("preview", () => {
 	});
 
 	describe("getPreferredXAxisColumn", () => {
-		it("should use override if valid", () => {
-			const configs = [
-				{ index: 0, name: "Col1", type: "numeric" },
-				{ index: 1, name: "Col2", type: "date" },
-			];
-			assert.equal(getPreferredXAxisColumn(configs, "Col1"), "Col1");
-		});
-		it("should fallback to first date column", () => {
-			const configs = [
-				{ index: 0, name: "Col1", type: "numeric" },
-				{ index: 1, name: "Col2", type: "date" },
-			];
-			assert.equal(getPreferredXAxisColumn(configs, null), "Col2");
-		});
+		const suggest = (csv, { chosen = null, tail } = {}) => {
+			const data = generatePreviewData(
+				csv,
+				"csv",
+				",",
+				1,
+				"#",
+				tail !== undefined,
+				tail,
+			);
+			const configs = generateColumnConfigs(data, {}, ".");
+			return getPreferredXAxisColumn(configs, chosen, data);
+		};
+
+		for (const [name, csv, expected, options] of [
+			[
+				"the chosen column",
+				"a,Date\n1,2024-01-01\n2,2024-01-02",
+				"a",
+				{ chosen: "a" },
+			],
+			["the first dates", "a,Date\n1,2024-01-01\n2,2024-01-02", "Date"],
+			["the first column", "a,b\n1,2\n2,3", "a"],
+			["one that varies", "Source,Region,v\nS,North,1\nS,South,2", "Region"],
+			[
+				"years",
+				"Source,Region,Berichtsjahr,v\nS,N,2020,1\nS,S,2021,2",
+				"Berichtsjahr",
+			],
+			["no single year", "Region,Year,v\nN,2020,1\nS,2020,2", "Region"],
+			["no ages", "Region,Age (years),v\nN,20,1\nS,30,2", "Region"],
+			[
+				"no single date",
+				"Region,Exported,v\nN,2024-01-01,1\nS,2024-01-01,2",
+				"Region",
+			],
+			["something in a single row", "a,b\n1,2", "a"],
+			[
+				"one that varies later on",
+				"Quarter,Region\nQ1,N\nQ1,S",
+				"Quarter",
+				{ tail: "Q4,N\nQ4,S" },
+			],
+			[
+				"none the same to the end",
+				"Source,Region\nS,N\nS,S",
+				"Region",
+				{ tail: "S,W\nS,E\nNote: x," },
+			],
+			[
+				"the first if the end is unknown",
+				"Source,Region\nS,N\nS,S",
+				"Source",
+				{ tail: "" },
+			],
+		])
+			it(`takes ${name}`, () => assert.equal(suggest(csv, options), expected));
 	});
 });
