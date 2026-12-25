@@ -1,4 +1,5 @@
 /** @import { FormulaResult, FormulaContext } from "./types.js" */
+import { isTimeColumn, timeColumnIndex } from "../columns.js";
 import { FormulaError } from "./types.js";
 import { mathModulo, isTruthy } from "./math.js";
 import { evaluateFuncToken } from "./evaluate.js";
@@ -51,10 +52,7 @@ export function compileFormula(formula, availableColumns) {
 		let timeVarIdx = -1;
 		const ensureTimeColumn = () => {
 			if (timeVarIdx !== -1) return timeVarIdx;
-			let colIndex = availableColumns.findIndex(
-				(c) => c.toLowerCase().includes("time") || c.toLowerCase().includes("date"),
-			);
-			if (colIndex === -1) colIndex = 0;
+			const colIndex = Math.max(0, timeColumnIndex(availableColumns));
 			timeVarIdx = usedColumnIndices.indexOf(colIndex);
 			if (timeVarIdx === -1) {
 				timeVarIdx = usedColumnIndices.length;
@@ -72,8 +70,7 @@ export function compileFormula(formula, availableColumns) {
 				existingIndices[usedColumnIndices[idx]] = idx;
 			}
 			for (let i = 0; i < availableColumns.length; i++) {
-				const lower = availableColumns[i].toLowerCase();
-				if (lower.includes("time") || lower.includes("date")) continue;
+				if (isTimeColumn(availableColumns[i])) continue;
 
 				let varIdx = existingIndices[i];
 				if (varIdx === -1) {

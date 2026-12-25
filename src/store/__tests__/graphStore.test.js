@@ -151,18 +151,18 @@ describe("a logarithmic axis", () => {
 });
 
 describe("removing", () => {
-	it("a dataset takes its series along; the last one clears the storage", () => {
+	it("a dataset takes its series along; the last one resets the axes", () => {
 		store().addDataset(dataset("ds-1"));
 		store().addDataset(dataset("ds-2"));
 		store().addSeries(series("a"));
 		store().addSeries(series("b", { sourceId: "ds-2" }));
+		store().updateYAxis("axis-1", { showGrid: false });
 		store().removeDataset("ds-1");
 		assert.deepEqual(ids(store().series), ["b"]);
-		assert.equal(calls("clearAppState"), 0);
+		assert.equal(yAxis(1).showGrid, false);
 		store().removeDataset("ds-2");
 		assert.deepEqual(store().datasets, []);
-		assert.equal(calls("deleteDataset"), 2);
-		assert.equal(calls("clearAppState"), 1);
+		assert.equal(yAxis(1).showGrid, true);
 	});
 
 	it("a column takes its series along and leaves the rest", () => {
@@ -277,6 +277,7 @@ describe("a calculated column", () => {
 
 	it("is computed and saved with its formula", async () => {
 		assert.deepEqual(await add(" Twice ", "[Value] * 2"), { success: true });
+		await flushPendingSaves();
 		assert.deepEqual(valuesOf("Twice"), [2, 4]);
 		assert.equal(store().datasets[0].data[2].formula, "[Value] * 2");
 		assert.equal(
@@ -445,17 +446,23 @@ describe("loading the workspace", () => {
 		saved.datasets = [dataset("ds-1")];
 		await load();
 		assert.deepEqual(ids(store().datasets), ["ds-1"]);
+		// Half a view does not load, so all of it is saved.
+		await flushPendingSaves();
+		assert.equal(calls("saveDataset"), 0);
+		assert.equal(calls("saveConfig"), 1);
+		assert.equal(calls("saveViewport"), 1);
 	});
 
-	it("starts with demo data, once, however often it is asked", async () => {
-		graphStore.setState({ isLoaded: false });
-		await Promise.all([
-			store().loadPersistedState(),
-			store().loadPersistedState(),
-		]);
+	it("starts with demo data, which is saved but nothing to undo", async () => {
+		await load();
 		assert.equal(store().datasets.length, 1);
 		assert.equal(store().datasets[0].demo, true);
 		assert.ok(store().series.length > 0);
+		assert.equal(lastLabel(), undefined);
+		await flushPendingSaves();
+		assert.equal(calls("saveDataset"), 1);
+		assert.equal(calls("saveConfig"), 1);
+		assert.equal(calls("saveViewport"), 1);
 	});
 
 	it("starts empty after the user has cleared everything", async () => {
@@ -500,54 +507,91 @@ describe("loading the workspace", () => {
 	});
 });
 
-describe("saving the view", () => {
+describe("saving", () => {
 	const wait = () => {
 		// The write itself waits for an idle moment after the pause.
 		mock.timers.tick(250);
 		mock.timers.tick(1);
 	};
+	const writes = () =>
+		["saveDataset", "deleteDataset", "saveConfig", "saveViewport"].map(calls);
+
 	beforeEach(() => {
 		mock.timers.enable({ apis: ["setTimeout"] });
-		// Left over from what the other tests changed.
-		wait();
-		resetWorkspace();
+		// The timer of the test before is not one of these.
+		void flushPendingSaves();
 	});
 
 	it("happens once after a run of changes", () => {
 		store().setLegendVisible(false);
 		for (let min = 1; min < 5; min++)
 			store().updateXAxis("axis-1", { min, max: 9 });
-		assert.equal(calls("saveViewport"), 0);
+		assert.deepEqual(writes(), [0, 0, 0, 0]);
 		wait();
-		assert.equal(calls("saveViewport"), 1);
+		assert.deepEqual(writes(), [0, 0, 1, 1]);
 		assert.partialDeepStrictEqual(
 			persistence.saveViewport.mock.calls[0].arguments[0].xAxes[0],
 			{ min: 4, max: 9 },
 		);
 		assert.equal(
-			persistence.saveConfig.mock.calls.at(-1).arguments[0].legendVisible,
+			persistence.saveConfig.mock.calls[0].arguments[0].legendVisible,
 			false,
 		);
 	});
 
+	it("writes only what has changed", () => {
+		store().addDataset(dataset("ds-1"));
+		store().addDataset(dataset("ds-2"));
+		wait();
+		assert.deepEqual(writes(), [2, 0, 0, 1]);
+		store().renameColumn("ds-2", "Value", "V");
+		wait();
+		assert.deepEqual(writes(), [3, 0, 1, 1]);
+		store().setHighlightedSeries("a");
+		wait();
+		assert.deepEqual(writes(), [3, 0, 1, 1]);
+		store().addDataset(dataset("short-lived"));
+		store().undo();
+		wait();
+		assert.equal(calls("saveDataset") + calls("deleteDataset"), 3);
+	});
+
 	it("can be brought forward and then happens no second time", async () => {
 		store().setLegendVisible(false);
-		store().updateXAxis("axis-1", { min: 1, max: 2 });
 		await flushPendingSaves();
 		wait();
-		assert.equal(calls("saveAppState"), 1);
-		assert.equal(calls("flushAll"), 1);
-		assert.equal(calls("saveConfig") + calls("saveViewport"), 0);
+		await flushPendingSaves();
+		assert.deepEqual(writes(), [0, 0, 1, 0]);
+	});
+
+	it("tells when it is done, also with what was on its way", async () => {
+		let written = false;
+		persistence.saveConfig = async () => {
+			await null;
+			await null;
+			written = true;
+		};
+		store().setLegendVisible(false);
+		wait();
+		assert.equal(written, false);
+		await flushPendingSaves();
+		assert.equal(written, true);
 	});
 
 	it("never happens before the saved state has been loaded", async () => {
-		store().setLegendVisible(false);
 		graphStore.setState({ isLoaded: false });
+		store().setLegendVisible(false);
 		wait();
 		await flushPendingSaves();
-		assert.equal(
-			calls("saveConfig") + calls("saveViewport") + calls("saveAppState"),
-			0,
-		);
+		assert.deepEqual(writes(), [0, 0, 0, 0]);
+	});
+
+	it("does not write back what was just loaded", async () => {
+		saved.datasets = [dataset("ds-1")];
+		saved.appState = { ...store(), series: [series("a")] };
+		graphStore.setState({ isLoaded: false });
+		await store().loadPersistedState();
+		await flushPendingSaves();
+		assert.deepEqual(writes(), [0, 0, 0, 0]);
 	});
 });

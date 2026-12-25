@@ -10,12 +10,12 @@ const call = (page, method, ...args) =>
 		[PERSISTENCE, method, args],
 	);
 
-/** Saves a small dataset per id and waits until they are written. */
+/** Saves a small dataset per id. */
 const saveDatasets = (page, ...ids) =>
 	page.evaluate(
 		async ([module, ids]) => {
 			const { persistence } = await import(module);
-			for (const id of ids)
+			const write = (id) =>
 				persistence.saveDataset({
 					id,
 					name: `Data ${id}`,
@@ -30,7 +30,7 @@ const saveDatasets = (page, ...ids) =>
 						data: new Float32Array([start, NaN]),
 					})),
 				});
-			await persistence.flushAll();
+			await Promise.all(ids.map(write));
 		},
 		[PERSISTENCE, ids],
 	);
@@ -85,8 +85,14 @@ const state = {
 	crosshairVisible: true,
 };
 
+const saveState = async (page) => {
+	const { xAxes, yAxes, ...config } = state;
+	await call(page, "saveViewport", { xAxes, yAxes });
+	await call(page, "saveConfig", config);
+};
+
 test("what is saved is there after a reload", async ({ page }) => {
-	await call(page, "saveAppState", state);
+	await saveState(page);
 	await saveDatasets(page, "a", "b");
 	await page.reload();
 
@@ -97,22 +103,8 @@ test("what is saved is there after a reload", async ({ page }) => {
 	expect(a.data[1].data).toEqual(new Float32Array([0.1, NaN]));
 
 	await call(page, "deleteDataset", "a");
-	await call(page, "clearAppState");
 	await page.reload();
 	expect(await savedIds(page)).toEqual(["b"]);
-	expect(await call(page, "loadAppState")).toBe(null);
-});
-
-test("a dataset that waits to be saved is written when the page goes", async ({
-	page,
-}) => {
-	await page.evaluate(async (module) => {
-		const { persistence } = await import(module);
-		await persistence.getAllDatasets();
-		persistence.saveDataset({ id: "late", columns: [], data: [], rowCount: 0 });
-	}, PERSISTENCE);
-	await page.reload();
-	await expect.poll(() => savedIds(page)).toEqual(["late"]);
 });
 
 test("reads what older versions wrote", async ({ page }) => {
@@ -180,8 +172,8 @@ test("says so once when settings or a deletion fail", async ({ page }) => {
 			throw new Error("broken");
 		};
 	});
-	await call(page, "saveAppState", state);
-	await call(page, "saveAppState", state);
+	await saveState(page);
+	await saveState(page);
 	await call(page, "deleteDataset", "a");
 	expect((await toasts(page)).map(([, message]) => message)).toEqual([
 		"Could not save chart settings to browser storage.",
@@ -214,7 +206,7 @@ test("storage it cannot read is an error, not an empty workspace", async ({
 			}),
 	);
 	await saveDatasets(page, "a");
-	await call(page, "saveAppState", state);
+	await saveState(page);
 	expect(await call(page, "loadAppState")).toBe(null);
 	expect(await savedIds(page)).toEqual([]);
 });
@@ -229,10 +221,13 @@ test("asks once to keep the data for good", async ({ page }) => {
 		const { persistence, onStorageChange } = await import(module);
 		let changes = 0;
 		const stop = onStorageChange(() => changes++);
-		for (const id of ["a", "b"]) {
-			persistence.saveDataset({ id, columns: [], data: [], rowCount: 0 });
-			await persistence.flushAll();
-		}
+		for (const id of ["a", "b"])
+			await persistence.saveDataset({
+				id,
+				columns: [],
+				data: [],
+				rowCount: 0,
+			});
 		stop();
 		await persistence.deleteDataset("a");
 		// Two writes and the answer of the browser.
@@ -287,7 +282,7 @@ test.describe("two tabs", () => {
 		expect(await savedIds(second)).toEqual(["first"]);
 		await saveDatasets(second, "second");
 		await call(second, "deleteDataset", "first");
-		await call(second, "saveAppState", state);
+		await saveState(second);
 		expect(await savedIds(page)).toEqual(["first"]);
 
 		// A reload of the first tab does not hand its place to the other one.

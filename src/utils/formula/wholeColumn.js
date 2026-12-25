@@ -1,3 +1,4 @@
+import { timeColumnIndex } from "../columns.js";
 import { processRawColumn } from "../data-processing.js";
 import {
 	exponentialRegression,
@@ -37,7 +38,7 @@ export function tryRegressionFormula(formula, columns, rowCount, columnData) {
 	if ("error" in spec) throw new FormulaError(spec.error, 0);
 
 	const colName = spec.column;
-	// Callers (graphStore.addCalculatedColumn) pass columnData as [x, y]
+	// Callers (store/calculateColumn.js) pass columnData as [x, y]
 	// in fixed order. We only need to validate the column name exists in
 	// the dataset; the positional contract supplies the data.
 	const colExists = columns.some(
@@ -104,12 +105,8 @@ export function evaluateGroupAverage(
 		return { type: "error", error: compiled.error };
 	}
 
-	const timeColIdx = columns.findIndex(
-		(c) => c.toLowerCase().includes("time") || c.toLowerCase().includes("date"),
-	);
-	// Mirror compileFormula's ensureTimeColumn fallback: column 0 stands in
-	// when no explicit time/date column exists.
-	const timeGlobalIdx = timeColIdx === -1 ? 0 : timeColIdx;
+	// As in compileFormula column 0 stands in when no time/date column exists.
+	const timeGlobalIdx = Math.max(0, timeColumnIndex(columns));
 	const valueGlobalIdx = (() => {
 		let idx = columns.indexOf(colName);
 		if (idx === -1)

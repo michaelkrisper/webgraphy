@@ -5,7 +5,11 @@ import { mock } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { persistence } from "../../services/persistence.js";
 import { evaluateFormulaSync } from "../../utils/formula.js";
-import { graphHistoryStore, graphStore } from "../graphStore.js";
+import {
+	flushPendingSaves,
+	graphHistoryStore,
+	graphStore,
+} from "../graphStore.js";
 import { notificationStore } from "../notificationStore.js";
 
 export const store = () => graphStore.getState();
@@ -69,6 +73,8 @@ export function resetWorkspace() {
 		held: [],
 	});
 	graphStore.setState({ ...initial, isLoaded: true });
+	void flushPendingSaves();
+	for (const method of Object.values(persistence)) method.mock?.resetCalls();
 	notificationStore.setState({ notifications: [] });
 	graphHistoryStore.setState({ past: [], future: [] });
 }

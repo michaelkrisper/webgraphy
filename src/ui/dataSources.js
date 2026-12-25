@@ -56,7 +56,7 @@ async function exportDataset(dataset) {
 const loadDemo = once(async () => {
 	const { datasets, loadDemoData } = graphStore.getState();
 	if (datasets.length === 0) {
-		await loadDemoData();
+		loadDemoData();
 		return;
 	}
 	const { askConfirm } = await import("./dialog.js");
@@ -68,7 +68,7 @@ const loadDemo = once(async () => {
 		confirmDescription: "Adds the demo dataset and its series next to your data",
 	});
 	if (!confirmed) return;
-	await loadDemoData();
+	loadDemoData();
 	notify({ kind: "success", message: "Demo data added" });
 });
 

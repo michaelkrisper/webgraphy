@@ -73,6 +73,16 @@ test("data and a series colour survive a reload", async ({ page }) => {
 	expect(errors, `page errors: ${errors.join(" | ")}`).toEqual([]);
 });
 
+test("a change right before the page goes is saved", async ({ page }) => {
+	await emptyApp(page);
+	await importFixture(page);
+	await page.reload();
+	await expect(plotCanvas(page)).toHaveAttribute(
+		"aria-label",
+		/2 data series: Sine, Growth\./,
+	);
+});
+
 test("creates a calculated column through the formula worker", async ({
 	page,
 }) => {

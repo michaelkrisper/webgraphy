@@ -7,7 +7,7 @@
  */
 import { COLOR_PALETTE } from "../themes.js";
 import { DEFAULT_X_AXIS_ID } from "./axisId.js";
-import { getColumnIndex, xModeFor } from "./columns.js";
+import { getColumnIndex, isFiniteRange, xModeFor } from "./columns.js";
 
 /**
  * Line and point styles cycle alongside the colour so series identity does
@@ -39,13 +39,6 @@ const MIN_PX_PER_MARKER = 3;
  * @property {number} min
  * @property {number} max
  */
-
-/**
- * @param {Range | undefined} r
- * @returns {r is Range}
- */
-const isFiniteRange = (r) =>
-	!!r && Number.isFinite(r.min) && Number.isFinite(r.max) && r.min <= r.max;
 
 /**
  * Whether markers would pile up when the whole series is in view.

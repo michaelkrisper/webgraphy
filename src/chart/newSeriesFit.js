@@ -5,7 +5,7 @@ import {
 	positiveBounds,
 } from "../utils/axisScale.js";
 /** @import { AxisScale } from "../utils/axisScale.js" */
-import { getColumnIndex } from "../utils/columns.js";
+import { getColumnIndex, isFiniteRange } from "../utils/columns.js";
 
 /**
  * @typedef {object} Range
@@ -22,13 +22,6 @@ export const AXIS_PADDING_RATIO = 0.05;
  */
 export const padRange = ({ min, max }, log = false) =>
 	padScaleRange(min, max, AXIS_PADDING_RATIO, log);
-
-/**
- * @param {Range | undefined} r
- * @returns {r is Range}
- */
-const isFiniteRange = (r) =>
-	!!r && Number.isFinite(r.min) && Number.isFinite(r.max) && r.min <= r.max;
 
 /**
  * @param {Range | undefined} a
