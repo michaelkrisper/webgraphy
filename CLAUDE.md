@@ -11,7 +11,7 @@ WebGraphy — client-only PWA for high-performance data visualization with WebGL
 Package manager is **npm** (ships with Node >=26). CI runs `npm ci`; locally use `npm install`.
 
 - `npm run dev` — `scripts/serve.mjs`, a small static server over the sources (reload the page yourself). `npm run preview` serves the finished site.
-- `npm run build` — `scripts/site.mjs` puts `dist/` together: `src/` and `public/` as they are, the version (`src/version.js`), a `modulepreload` for every module of the start, and `sw.js` with its file lists. It fails on a reference to a missing file or a stylesheet `index.html` does not link.
+- `npm run build` — `scripts/site.mjs` puts `dist/` together: `src/` and `public/` as they are, the version (`src/version.js`), a `modulepreload` for every module of the start, the imports of every worker listed in its first lines (else both are found one level at a time), and `sw.js` with its file lists. It fails on a reference to a missing file or a stylesheet `index.html` does not link.
 - `npm run typecheck` — `tsc` checks the JSDoc types and emits nothing.
 - `npm run lint` — ESLint over the repo. Biome's linter is **off**; Biome only formats.
 - `npm run format` / `npm run format:check` — Biome formatter (tabs, 80 cols); CI enforces `format:check`.
@@ -59,6 +59,7 @@ Session files (`.webgraphy`, format in `services/sessionFormat.js`, saving and o
 
 Everything on screen inside the plot — series, grid, spines, ticks, **and all text** — is WebGL2 drawn in the render worker through `OffscreenCanvas`; there is no other path. Without WebGL2 `ui/chart.js` explains itself instead.
 
+- `chart/renderWorker.js` starts the worker. `index.html` names it besides `main.js`, so the worker loads while the page still gets its modules.
 - `chart/renderer.js` is the page's side: `setScene` (layout, theme, size), `setSeries`, `draw(ranges)`. It sends each column once, identified by `Float32Array` identity; the worker drops columns the last `series` message did not mention, so never assume it still has them.
 - For each frame the worker turns the `SceneContext` (`chartLayout.js`) and the ranges of the frame message into plain shapes and labels in CSS pixels (`scene.js`, pure), and `glRenderer.js` draws those and the series. A frame costs the page one small `postMessage`.
 - `glRenderer.js` calls WebGL directly: one vertex array per program, fixed attribute locations, GLSL ES 3.00 in `shaders.js`. `labelPainter.js` packs rasterised text into a shared texture.

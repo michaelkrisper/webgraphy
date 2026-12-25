@@ -30,8 +30,27 @@ describe("the site", () => {
 		assert.ok(!page.includes("importDialog.js"));
 	});
 
+	it("names all modules of a worker in its first lines", () => {
+		const workers = offline.filter((file) => file.endsWith(".worker.js"));
+		assert.equal(workers.length, 4);
+		for (const file of workers) {
+			const [head, body] = read(file).split('/// <reference lib="webworker" />');
+			const named = Array.from(head.matchAll(/^import "(.+)";$/gm), ([, to]) => {
+				// Anything else is no address to a browser.
+				assert.match(to, /^\.\.?\//, file);
+				return path.posix.join(path.dirname(file), to);
+			});
+			for (const [, to] of body.matchAll(/^import .*"(.+)";$/gm))
+				assert.ok(named.includes(path.posix.join(path.dirname(file), to)), to);
+			for (const module of named) assert.ok(offline.includes(module), module);
+			// Only glRenderer.js itself imports this one.
+			if (file.endsWith("render.worker.js"))
+				assert.ok(named.includes("src/chart/shaders.js"));
+		}
+	});
+
 	it("starts offline with the default fonts and without the others", () => {
-		for (const file of ["index.html", "src/main.js", "src/ui/importDialog.js"])
+		for (const file of ["", "src/main.js", "src/ui/importDialog.js"])
 			assert.ok(offline.includes(file));
 		assert.ok(offline.includes("src/workers/render.worker.js"));
 		assert.equal(offline.filter((file) => file.startsWith("fonts/")).length, 7);

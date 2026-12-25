@@ -33,6 +33,10 @@ const STATIC_IMPORT = /^(?:import|export)\b(?:[^;"]*\bfrom)?\s*"([^"]+)";/gm;
 const OTHER_REFERENCE =
 	/\bimport\(\s*"([^"]+)"|\bnew URL\(\s*"([^"]+)"|\burl\("([^"]+)"\)/g;
 
+/** The service worker computes it the same way. @param {string | Buffer} data */
+const hash = (data) =>
+	createHash("sha256").update(data).digest("hex").slice(0, 16);
+
 /** @param {string} dir */
 const filesIn = (dir) =>
 	readdirSync(dir, { recursive: true, withFileTypes: true })
@@ -79,15 +83,31 @@ export function buildSite(
 	for (const file of filesIn(out))
 		if (/\.(js|css)$/.test(file)) references(file, OTHER_REFERENCE);
 
-	/** @type {Set<string>} */
-	const start = new Set();
-	/** @param {string} file */
-	const follow = (file) => {
-		if (start.has(file)) return;
-		start.add(file);
-		references(file, STATIC_IMPORT).forEach(follow);
+	/**
+	 * A module with everything it imports, directly or not.
+	 * @param {string} file
+	 * @param {Set<string>} [found]
+	 */
+	const withImports = (file, found = new Set()) => {
+		if (found.has(file)) return found;
+		found.add(file);
+		for (const target of references(file, STATIC_IMPORT))
+			withImports(target, found);
+		return found;
 	};
-	follow("src/main.js");
+	// Named up front, or the browser would find the modules one level at a
+	// time. A page has a list for that, a worker its own first lines.
+	const start = withImports("src/main.js");
+	for (const file of filesIn(out).filter((name) =>
+		name.endsWith(".worker.js"),
+	)) {
+		const [, ...modules] = withImports(file);
+		const imports = modules.map(
+			(module) =>
+				`import "./${path.posix.relative(path.dirname(file), module)}";\n`,
+		);
+		write(file, imports.join("") + read(file));
+	}
 
 	const page = readFileSync(path.join(ROOT, "index.html"), "utf8");
 	for (const file of filesIn(out))
@@ -96,7 +116,6 @@ export function buildSite(
 	const head = [
 		originTrialToken &&
 			`<meta http-equiv="origin-trial" content="${originTrialToken}">`,
-		// Without them the browser would find the modules one level at a time.
 		...Array.from(start, (file) => `<link rel="modulepreload" href="${file}">`),
 	];
 	write(
@@ -111,16 +130,15 @@ export function buildSite(
 	const precache = files
 		.filter((file) => !CACHED_ON_USE.test(file))
 		.map((file) => [
-			file,
-			createHash("sha256")
-				.update(readFileSync(path.join(out, file)))
-				.digest("hex")
-				.slice(0, 16),
+			// Under the address it is opened with.
+			file === "index.html" ? "" : file,
+			hash(readFileSync(path.join(out, file))),
 		]);
 	const onUse = files.filter((file) => CACHED_ON_USE.test(file));
 	write(
 		"sw.js",
-		`const PRECACHE = ${JSON.stringify(precache)};\n` +
+		`const BUILD = "${hash(JSON.stringify([precache, onUse]))}";\n` +
+			`const PRECACHE = ${JSON.stringify(precache)};\n` +
 			`const ON_USE = ${JSON.stringify(onUse)};\n` +
 			readFileSync(path.join(ROOT, "sw/sw.js"), "utf8"),
 	);
