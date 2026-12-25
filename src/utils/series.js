@@ -290,6 +290,25 @@ export function pickSharedXAxisId(datasets, xAxes, col) {
 }
 
 /**
+ * The columns worth a look first: numbers before text and dates, and nothing
+ * that is the same in every row unless there is nothing else.
+ * @param {Pick<Dataset, "columns" | "data"> & { xAxisColumn?: string }} ds
+ * @param {number} count at most
+ * @returns {string[]}
+ */
+export function columnsToPlot({ columns, data, xAxisColumn }, count) {
+	const all = columns.flatMap((name, i) =>
+		name === xAxisColumn ? [] : [{ name, ...data[i] }],
+	);
+	const varying = all.filter(({ bounds }) => bounds.max > bounds.min);
+	const { numbers = [], others = [] } = Object.groupBy(
+		varying.length > 0 ? varying : all,
+		(c) => (c.categoryLabels || c.isFloat64 ? "others" : "numbers"),
+	);
+	return [...numbers, ...others].slice(0, count).map((c) => c.name);
+}
+
+/**
  * Series configs for `columns` of one dataset added in one go, placed with
  * `pickYAxisId` and grouped onto shared axes by `similarRanges`.
  * @param {Pick<Dataset, "id" | "columns" | "data" | "rowCount">} ds

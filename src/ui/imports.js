@@ -17,7 +17,7 @@ import {
 	pastedDataFile,
 	readTextHead,
 } from "../utils/importFile.js";
-import { buildSeriesForColumns } from "../utils/series.js";
+import { buildSeriesForColumns, columnsToPlot } from "../utils/series.js";
 import { isEditableTarget } from "../utils/shortcuts.js";
 import {
 	closeWorkbookInWorker,
@@ -230,15 +230,16 @@ function addDatasets(incoming) {
 	if (incoming.length > 1) return { plotted: 0, plottable: 0 };
 	const [dataset] = incoming;
 	const { series, yAxes, addSeries } = graphStore.getState();
-	const columns = dataset.columns.filter((c) => c !== dataset.xAxisColumn);
 	const added = buildSeriesForColumns(
 		dataset,
-		columns.slice(0, AUTO_PLOT_COLUMNS),
+		columnsToPlot(dataset, AUTO_PLOT_COLUMNS),
 		series,
 		yAxes,
 	);
 	for (const s of added) addSeries(s);
-	return { plotted: added.length, plottable: columns.length };
+	const isPlottable = (/** @type {string} */ c) => c !== dataset.xAxisColumn;
+	const plottable = dataset.columns.filter(isPlottable).length;
+	return { plotted: added.length, plottable };
 }
 
 /**

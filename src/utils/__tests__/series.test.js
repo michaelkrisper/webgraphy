@@ -6,6 +6,7 @@ import { COLOR_PALETTE } from "../../themes.js";
 import {
 	buildSeriesConfig,
 	buildSeriesForColumns,
+	columnsToPlot,
 	isDenseSeries,
 	pickYAxisId,
 	pickSharedXAxisId,
@@ -188,6 +189,50 @@ describe("buildSeriesForColumns", () => {
 		assert.equal(s.yAxisId, "axis-2");
 		assert.equal(s.lineColor, COLOR_PALETTE[2]);
 		assert.equal(s.pointStyle, "none");
+	});
+});
+
+describe("columnsToPlot", () => {
+	const column = (min, max, more) => ({ bounds: { min, max }, ...more });
+	const pick = (columns, count = 4) =>
+		columnsToPlot(
+			{
+				columns: Object.keys(columns),
+				data: Object.values(columns),
+				xAxisColumn: "x",
+			},
+			count,
+		);
+	const x = column(0, 9);
+	const text = column(0, 2, { categoryLabels: ["a", "b", "c"] });
+	const date = column(1e9, 2e9, { isFloat64: true });
+
+	it("takes numbers first, then text and dates, in their order", () => {
+		assert.deepEqual(pick({ text, date, a: column(0, 1), x, b: column(5, 6) }), [
+			"a",
+			"b",
+			"text",
+			"date",
+		]);
+	});
+
+	it("takes no more than asked for", () => {
+		assert.deepEqual(pick({ x, text, a: column(0, 1), b: column(5, 6) }, 2), [
+			"a",
+			"b",
+		]);
+	});
+
+	it("leaves out what is the same in every row, or missing", () => {
+		const label = column(0, 0, { categoryLabels: ["a"] });
+		const empty = column(Infinity, -Infinity);
+		assert.deepEqual(pick({ x, code: column(7, 7), label, empty, text }), [
+			"text",
+		]);
+	});
+
+	it("takes the same in every row if there is nothing else", () => {
+		assert.deepEqual(pick({ x, code: column(7, 7) }), ["code"]);
 	});
 });
 
