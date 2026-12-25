@@ -24,6 +24,8 @@ export const IMPORT_ACCEPT = Object.keys(TYPE_BY_EXTENSION)
 
 /** Enough lines for delimiter/type detection and the preview table. */
 export const PREVIEW_HEAD_BYTES = 256 * 1024;
+/** Enough of the end to tell whether a column still has the same value. */
+export const PREVIEW_TAIL_LENGTH = 16 * 1024;
 
 /**
  * @param {string} name
@@ -57,21 +59,25 @@ export function defaultDelimiterFor(name) {
 /**
  * Reads at most `maxBytes` from the start of `file`, cut back to the last
  * complete line when the file is larger, so the preview never shows a partial
- * row (or a code point split by the byte slice).
+ * row (or a code point split by the byte slice). `tail` are then the last lines.
  * @param {Blob} file
- * @returns {Promise<{ text: string; truncated: boolean }>}
+ * @returns {Promise<{ text: string; truncated: boolean; tail: string }>}
  */
 export async function readTextHead(file, maxBytes = PREVIEW_HEAD_BYTES) {
 	const truncated = file.size > maxBytes;
 	const head = truncated ? file.slice(0, maxBytes) : file;
 	const bytes = new Uint8Array(await head.arrayBuffer());
 	const decode = createLineDecoder();
-	if (!truncated) return { text: decode(bytes, true), truncated };
+	if (!truncated) return { text: decode(bytes, true), truncated, tail: "" };
 	const lines = decode(bytes, false);
 	const cut = lines.lastIndexOf("\n");
+	const end = new Uint8Array(
+		await file.slice(-PREVIEW_TAIL_LENGTH).arrayBuffer(),
+	);
 	return {
 		text: cut > 0 ? lines.slice(0, cut) : lines || decode(undefined, true),
 		truncated,
+		tail: createLineDecoder()(end.subarray(end.indexOf(10) + 1), true),
 	};
 }
 

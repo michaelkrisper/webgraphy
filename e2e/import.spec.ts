@@ -92,7 +92,7 @@ test("imports the chosen sheet of an XLSX workbook", async ({ page }) => {
 		/1 data series: Beta\./,
 	);
 	await expect(page.getByText("20 rows", { exact: true })).toBeVisible();
-	await expect(page.getByText("book.xlsx", { exact: true })).toBeVisible();
+	await expect(page.locator(".ds-name")).toHaveText("book.xlsx");
 	expect(errors, `page errors: ${errors.join(" | ")}`).toEqual([]);
 });
 

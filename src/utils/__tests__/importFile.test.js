@@ -57,17 +57,21 @@ describe("defaultDelimiterFor", () => {
 describe("readTextHead", () => {
 	it("returns small files whole", async () => {
 		const res = await readTextHead(new Blob(["a,b\n1,2\n"]), 64);
-		assert.deepEqual(res, { text: "a,b\n1,2\n", truncated: false });
+		assert.deepEqual(res, { text: "a,b\n1,2\n", truncated: false, tail: "" });
 	});
 
 	it("cuts large files back to the last complete line", async () => {
 		const res = await readTextHead(new Blob(["a,b\n1,2\n3,4\n5,6"]), 10);
-		assert.deepEqual(res, { text: "a,b\n1,2", truncated: true });
+		assert.deepEqual(res, {
+			text: "a,b\n1,2",
+			truncated: true,
+			tail: "1,2\n3,4\n5,6",
+		});
 	});
 
 	it("drops a multi-byte character split by the byte slice", async () => {
 		const res = await readTextHead(new Blob(["x\näää"]), 4);
-		assert.deepEqual(res, { text: "x", truncated: true });
+		assert.deepEqual(res, { text: "x", truncated: true, tail: "äää" });
 	});
 
 	it("reads Windows-1252", async () => {
@@ -77,7 +81,7 @@ describe("readTextHead", () => {
 
 	it("keeps the slice when it holds no line break", async () => {
 		const res = await readTextHead(new Blob(["abcdefgh"]), 4);
-		assert.deepEqual(res, { text: "abcd", truncated: true });
+		assert.deepEqual(res, { text: "abcd", truncated: true, tail: "abcdefgh" });
 	});
 });
 
