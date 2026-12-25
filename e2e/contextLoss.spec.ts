@@ -132,6 +132,12 @@ async function expectRestored(
 	expect(await pixelDiff(page, before, after)).toBeGreaterThan(0.005);
 }
 
+test("says so when the render worker does not even load", async ({ page }) => {
+	await page.route(/render\.worker\.js/, (route) => route.abort());
+	await emptyApp(page);
+	await expect(page.getByText("The chart renderer hit an error.")).toBeVisible();
+});
+
 test("the worker-rendered plot comes back after a WebGL context loss", async ({
 	page,
 }) => {

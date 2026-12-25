@@ -42,6 +42,7 @@ const fetchFake = async (input) => {
 
 function start(precache, onUse = []) {
 	const handlers = {};
+	const addRoutes = mock.fn();
 	const self = {
 		registration: { scope: SCOPE },
 		skipWaiting: mock.fn(),
@@ -54,17 +55,27 @@ function start(precache, onUse = []) {
 		"caches",
 		"fetch",
 		"indexedDB",
+		"BUILD",
 		"PRECACHE",
 		"ON_USE",
 		SOURCE,
-	)(self, caches, fetchFake, { deleteDatabase }, precache, onUse);
+	)(
+		self,
+		caches,
+		fetchFake,
+		{ deleteDatabase },
+		hash(JSON.stringify(precache)),
+		precache,
+		onUse,
+	);
 	const lifecycle = async (type) => {
 		let work;
-		handlers[type]({ waitUntil: (p) => (work = p) });
+		handlers[type]({ waitUntil: (p) => (work = p), addRoutes });
 		await work;
 	};
 	return {
 		self,
+		addRoutes,
 		install: () => lifecycle("install"),
 		activate: () => lifecycle("activate"),
 		message: (data) => handlers.message({ data }),
@@ -87,7 +98,7 @@ describe("service worker", () => {
 	beforeEach(() => {
 		stores = new Map();
 		network = new Map([
-			["index.html", "page 1"],
+			["", "page 1"],
 			["assets/a.js", "a"],
 			["assets/excel.js", "excel"],
 		]);
@@ -96,7 +107,7 @@ describe("service worker", () => {
 	});
 
 	const first = [
-		["index.html", hash("page 1")],
+		["", hash("page 1")],
 		["assets/a.js", hash("a")],
 	];
 
@@ -108,6 +119,20 @@ describe("service worker", () => {
 		assert.equal(await sw.get("", { mode: "navigate" }), "page 1");
 		assert.equal(await sw.get("?x=1#y", { mode: "navigate" }), "page 1");
 		assert.equal(await sw.get("assets/a.js"), "a");
+	});
+
+	it("lets the browser take the start from the cache of the build", async () => {
+		const sw = start(first);
+		await sw.install();
+		const [routes] = sw.addRoutes.mock.calls[0].arguments;
+		assert.deepEqual(
+			routes.map(({ condition }) => condition.urlPattern),
+			[{ pathname: "/src/*" }, { pathname: "/", search: "" }],
+		);
+		for (const { source } of routes) {
+			const cache = stores.get(source.cacheName);
+			assert.equal(await (await cache.match(SCOPE)).text(), "page 1");
+		}
 	});
 
 	it("leaves other requests to the browser", async () => {
@@ -123,9 +148,9 @@ describe("service worker", () => {
 	});
 
 	it("fails to install when a deploy is only half done", async () => {
-		const next = start([["index.html", hash("page 2")]]);
+		const next = start([["", hash("page 2")]]);
 		await assert.rejects(next.install(), /not of this build/);
-		network.set("index.html", "page 2");
+		network.set("", "page 2");
 		await next.install();
 		assert.equal(await next.get("", { mode: "navigate" }), "page 2");
 	});
@@ -134,15 +159,15 @@ describe("service worker", () => {
 		const old = start(first);
 		await old.install();
 		await old.activate();
-		network.set("index.html", "page 2");
+		network.set("", "page 2");
 		fetched.length = 0;
 
 		const next = start([
-			["index.html", hash("page 2")],
+			["", hash("page 2")],
 			["assets/a.js", hash("a")],
 		]);
 		await next.install();
-		assert.deepEqual(fetched, ["index.html"]);
+		assert.deepEqual(fetched, [""]);
 		assert.equal(await old.get("", { mode: "navigate" }), "page 1");
 
 		await next.activate();

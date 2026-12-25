@@ -3,7 +3,7 @@
 
 import { notify } from "../store/notificationStore.js";
 import { displayLocale } from "../utils/displayFormat.js";
-import { logger } from "../utils/logger.js";
+import { renderWorker as worker, renderWorkerFailed } from "./renderWorker.js";
 
 /** @import { Frame, RenderRequest } from "../workers/render.worker.js" */
 /** @import { CanvasScene, RenderFailure, RenderSeries } from "./glRenderer.js" */
@@ -19,26 +19,15 @@ let lastId = 0;
  *   be drawn
  */
 export function createRenderer(canvas, onFailure) {
-	const worker = new Worker(
-		new URL("../workers/render.worker.js", import.meta.url),
-		{ type: "module" },
-	);
-	let crashed = false;
 	worker.onmessage = ({ data }) => onFailure(data);
-	worker.onerror = (event) => {
-		logger.error("Render worker error:", event.message ?? event);
-		// Handled here: uncancelled, the error would also reach the window's
-		// error handler and be reported a second time.
-		event.preventDefault();
-		if (crashed) return;
-		crashed = true;
+	void renderWorkerFailed.then(() =>
 		notify({
 			kind: "error",
 			message:
 				"The chart renderer hit an error. If the plot stops updating, reload to restart it.",
 			action: { label: "Reload", onAction: () => location.reload() },
-		});
-	};
+		}),
+	);
 
 	/** @param {RenderRequest} request @param {Transferable[]} [transfer] */
 	const send = (request, transfer = []) => worker.postMessage(request, transfer);
