@@ -1,7 +1,7 @@
 // Measurement pins: click-placed cursors A and B, held in data coordinates
 // so they stay on their samples through pan and zoom.
 
-/** @import { SnapResult } from "../crosshair/types.js" */
+/** @import { SnapResult } from "../crosshair/computeSnap.js" */
 
 /**
  * @typedef {object} PinPoint

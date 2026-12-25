@@ -4,7 +4,7 @@ import { chartLayout } from "../chart/chartLayout.js";
 import {
 	buildSeriesMetadata,
 	buildXAxisNames,
-} from "../chart/crosshair/index.js";
+} from "../chart/crosshair/seriesMetadata.js";
 import { createStore } from "../store/createStore.js";
 import { graphStore } from "../store/graphStore.js";
 import { el } from "./dom.js";

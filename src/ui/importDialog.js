@@ -21,7 +21,7 @@ import {
 	getPreferredXAxisColumn,
 } from "../utils/import/preview.js";
 import { button, openDialog, primaryButton } from "./dialog.js";
-import { el, own } from "./dom.js";
+import { el, part } from "./dom.js";
 import { icon } from "./icon.js";
 import { notifyFailure } from "./imports.js";
 import { OPENS_POPOVER, toggleMenu } from "./popover.js";
@@ -425,16 +425,6 @@ export function openImportDialog(source, add) {
 		);
 	};
 
-	// The largest part by far, so it is only built anew when it changes.
-	const rows = memo(
-		(
-			/** @type {PreviewData} */ data,
-			/** @type {ColumnConfig[]} */ columns,
-			/** @type {string} */ xAxis,
-		) =>
-			own(previewRows(data, columns, xAxis, type === "json", previewTruncated)),
-	);
-
 	const { promise, resolve } = /** @type {PromiseWithResolvers<void>} */ (
 		Promise.withResolvers()
 	);
@@ -487,7 +477,9 @@ export function openImportDialog(source, add) {
 									),
 								),
 							),
-							rows(data, columns, xAxis),
+							part("rows", [data, columns, xAxis], () =>
+								previewRows(data, columns, xAxis, type === "json", previewTruncated),
+							),
 						),
 					),
 				),

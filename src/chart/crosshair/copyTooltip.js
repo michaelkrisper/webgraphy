@@ -5,7 +5,7 @@ import {
 	overlayOwnsKeyboard,
 	SHORTCUTS,
 } from "../../utils/shortcuts.js";
-/** @import { SnapResult } from "./types.js" */
+/** @import { SnapResult } from "./computeSnap.js" */
 
 /**
  * Ctrl+C copies the tooltip only when nothing else claims the keystroke: a

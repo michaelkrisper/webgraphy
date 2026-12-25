@@ -88,7 +88,6 @@ export function pinScreenX(pin, xRange, box) {
 
 /**
  * @typedef {object} DrawPinsParamsOwn
- * @property {HTMLCanvasElement | null} canvas
  * @property {PinPair} pins
  * @property {(id: string) => AxisRange | undefined} xRange
  * @property {(id: string) => AxisRange | undefined} yRange
@@ -101,29 +100,18 @@ export function pinScreenX(pin, xRange, box) {
 const MARKER_RADIUS = 4;
 
 /**
- * Draws the pinned cursor lines and their sample markers on the 2D overlay
- * canvas. Called from the viewport rAF loop, so pins track pan/zoom without
- * renders. Returns each pin's line x (null if off-plot) for the tags.
+ * Draws the pinned cursor lines and their sample markers. Returns each pin's
+ * line x (null if off-plot) for the tags.
+ * @param {CanvasRenderingContext2D} ctx
  * @param {DrawPinsParams} options
  * @returns {Record<PinId, number | null>}
  */
-export function drawPins({
-	canvas,
-	pins,
-	xRange,
-	yRange,
-	lineColor,
-	plotBg,
-	...box
-}) {
+export function drawPins(
+	ctx,
+	{ pins, xRange, yRange, lineColor, plotBg, ...box },
+) {
 	/** @type {Record<PinId, number | null>} */
 	const out = { a: null, b: null };
-	const ctx = canvas?.getContext("2d");
-	if (!canvas || !ctx) return out;
-	const dpr = window.devicePixelRatio || 1;
-	ctx.clearRect(0, 0, canvas.width, canvas.height);
-	ctx.save();
-	ctx.scale(dpr, dpr);
 	for (const id of /** @type {const} */ (["a", "b"])) {
 		const pin = pins[id];
 		if (!pin) continue;
@@ -154,6 +142,5 @@ export function drawPins({
 			ctx.stroke();
 		}
 	}
-	ctx.restore();
 	return out;
 }

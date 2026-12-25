@@ -68,7 +68,7 @@ const currentPins = () => shownPins(pins, plotData().metadata);
 
 // ── What is drawn on the plot ─────────────────────────
 
-const canvas = overlayCanvas(draw);
+const { canvas, paint } = overlayCanvas(draw);
 
 /** @param {PinId} id */
 const tag = (id) =>
@@ -94,25 +94,32 @@ const tag = (id) =>
 const tags = { a: tag("a"), b: tag("b") };
 
 function draw() {
+	const shown = currentPins();
+	if (shown === NO_PINS) {
+		paint(null);
+		for (const id of PIN_IDS) tags[id].hidden = true;
+		return;
+	}
 	const { xAxes, yAxes } = liveAxes();
 	const { width, height, padding } = plotLayout();
 	const { snapLineColor, plotBg } = currentTheme();
-	const at = drawPins({
-		canvas,
-		pins: currentPins(),
-		xRange: (id) => getAxisById(xAxes, id),
-		yRange: (id) => getAxisById(yAxes, id),
-		width,
-		height,
-		padding,
-		lineColor: snapLineColor,
-		plotBg,
+	paint((ctx) => {
+		const at = drawPins(ctx, {
+			pins: shown,
+			xRange: (id) => getAxisById(xAxes, id),
+			yRange: (id) => getAxisById(yAxes, id),
+			width,
+			height,
+			padding,
+			lineColor: snapLineColor,
+			plotBg,
+		});
+		for (const id of PIN_IDS) {
+			tags[id].hidden = at[id] === null;
+			tags[id].style.left = `${at[id]}px`;
+			tags[id].style.top = `${padding.top}px`;
+		}
 	});
-	for (const id of PIN_IDS) {
-		tags[id].hidden = at[id] === null;
-		tags[id].style.left = `${at[id]}px`;
-		tags[id].style.top = `${padding.top}px`;
-	}
 }
 
 // ── Panels ────────────────────────────────────────────
