@@ -34,7 +34,11 @@ describe("the site", () => {
 		const workers = offline.filter((file) => file.endsWith(".worker.js"));
 		assert.equal(workers.length, 4);
 		for (const file of workers) {
-			const [head, body] = read(file).split('/// <reference lib="webworker" />');
+			const body = readFileSync(
+				path.join(import.meta.dirname, "../..", file),
+				"utf8",
+			);
+			const head = read(file).slice(0, -body.length);
 			const named = Array.from(head.matchAll(/^import "(.+)";$/gm), ([, to]) => {
 				// Anything else is no address to a browser.
 				assert.match(to, /^\.\.?\//, file);

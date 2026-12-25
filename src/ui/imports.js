@@ -19,20 +19,19 @@ import {
 } from "../utils/importFile.js";
 import { buildSeriesForColumns, columnsToPlot } from "../utils/series.js";
 import { isEditableTarget } from "../utils/shortcuts.js";
-import {
-	closeWorkbookInWorker,
-	openWorkbookInWorker,
-	previewSheetInWorker,
-	sheetCsvInWorker,
-} from "../workers/excelClient.js";
-import {
-	parseDataInWorker,
-	previewJsonInWorker,
-} from "../workers/parserClient.js";
+import { connect } from "../workers/calls.js";
 import { dropHint } from "./dropHint.js";
 
 /** @import { ParsedDataset } from "../services/persistence.js" */
 /** @import { ImportSettings } from "../types/import.js" */
+/** @import { Call } from "../workers/calls.js" */
+/** @import { ExcelFunctions } from "../workers/excel.worker.js" */
+/** @import { ParserFunctions } from "../workers/parser.worker.js" */
+
+/** @type {Call<ParserFunctions>} */
+const parser = connect(new URL("../workers/parser.worker.js", import.meta.url));
+/** @type {Call<ExcelFunctions>} */
+const excel = connect(new URL("../workers/excel.worker.js", import.meta.url));
 
 /** Columns plotted straight away; the rest of a wide file waits for a click. */
 const AUTO_PLOT_COLUMNS = 4;
@@ -48,11 +47,9 @@ const JSON_PREVIEW_ROWS = 50;
  * @property {boolean} previewTruncated `preview` holds only the start of the data
  * @property {string} [previewTail] its last lines then, if known
  * @property {string} [defaultDelimiter] instead of detecting it, e.g. for .tsv
- * @property {string[]} [sheets]
- * @property {string} [selectedSheet]
+ * @property {string[]} [sheets] The first one is in `preview`.
  * @property {(sheet: string) => Promise<Pick<Source, "preview" | "previewTruncated" | "previewTail">>} [previewSheet]
  * @property {(settings: ImportSettings, sheet?: string) => Promise<ParsedDataset[]>} parse
- * @property {() => void} [release]
  */
 
 /** @param {unknown} error */
@@ -120,21 +117,19 @@ async function importFile(file) {
 		}
 		return;
 	}
-	/** @type {Source | undefined} */
-	let source;
 	try {
 		if (!type) {
 			throw new Error(
 				`unsupported file type. Supported: ${IMPORT_ACCEPT.split(",").join(", ")}`,
 			);
 		}
-		source = await openSource(file, type);
+		const source = await openSource(file, type);
 		const { openImportDialog } = await import("./importDialog.js");
 		await openImportDialog(source, addToWorkspace);
 	} catch (error) {
 		notifyFailure(`Could not open "${file.name}"`, error);
 	} finally {
-		source?.release?.();
+		if (type === "excel") void excel("closeBook").catch(() => {});
 	}
 }
 
@@ -146,9 +141,9 @@ async function importFile(file) {
 async function openSource(file, type) {
 	const { name } = file;
 	/** @type {Source["parse"]} */
-	const parse = (settings) => parseDataInWorker(file, type, settings);
+	const parse = (settings) => parser("parseData", file, type, settings);
 	if (type === "json") {
-		const head = await previewJsonInWorker(file, JSON_PREVIEW_ROWS);
+		const head = await parser("previewJSON", file, JSON_PREVIEW_ROWS);
 		return { name, type, ...head, parse };
 	}
 	if (type === "csv") {
@@ -163,29 +158,15 @@ async function openSource(file, type) {
 			parse,
 		};
 	}
-	const book = await openWorkbookInWorker(file);
-	const { bookId } = book;
-	if (bookId === undefined) throw new Error("the workbook is not loaded");
-	/** @param {typeof book} result */
-	const previewOf = (result) => ({
-		preview: result.preview ?? "",
-		previewTruncated: !!result.previewTruncated,
-		previewTail: result.previewTail,
-	});
 	return {
 		name,
 		type,
-		...previewOf(book),
-		sheets: book.sheets,
-		selectedSheet: book.selectedSheet,
-		previewSheet: async (sheet) =>
-			previewOf(await previewSheetInWorker(bookId, sheet)),
+		...(await excel("openBook", file)),
+		previewSheet: (sheet) => excel("previewSheet", sheet),
 		parse: async (settings, sheet = "") => {
-			const csv = await sheetCsvInWorker(bookId, sheet);
-			const sheetFile = new File([csv], name, { type: "text/csv" });
-			return parseDataInWorker(sheetFile, "csv", settings);
+			const csv = new File([await excel("sheetCsv", sheet)], name);
+			return parser("parseData", csv, "csv", settings);
 		},
-		release: () => void closeWorkbookInWorker(bookId).catch(() => {}),
 	};
 }
 

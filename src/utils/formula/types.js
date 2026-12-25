@@ -57,23 +57,9 @@ export class FormulaError extends Error {
 /** @typedef {"day" | "hour" | "minute" | "second"} Granularity */
 
 /**
- * @typedef {object} FormulaWorkerParams
- * @property {number} [id] Request id, assigned by the worker client to correlate responses.
- * @property {string} datasetId
- * @property {string} name
+ * @typedef {object} FormulaParams
  * @property {string} formula
  * @property {string[]} columns
  * @property {number} rowCount
  * @property {{ data: Float32Array; refPoint: number }[]} columnData
- */
-
-/**
- * @typedef {object} FormulaEvaluationResult
- * @property {number} [id] Echoes the originating request id so concurrent calls can be matched.
- * @property {"success" | "error"} type
- * @property {{ isFloat64: boolean; refPoint: number; bounds: { min: number; max: number }; data: Float32Array; formula?: string }} [newColumn]
- * @property {{ isFloat64: boolean; refPoint: number; bounds: { min: number; max: number }; data: Float32Array }} [sparseXColumn]
- * @property {string} [datasetId]
- * @property {string} [name]
- * @property {string} [error]
  */

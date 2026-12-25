@@ -355,7 +355,9 @@ describe("undo/redo", () => {
 		const datasets = store().datasets;
 		const history = past();
 
-		formulaWorker.reply = () => ({ type: "error", error: "boom" });
+		formulaWorker.reply = () => {
+			throw new Error("boom");
+		};
 		const res = await store().addCalculatedColumn(
 			"ds-1",
 			"Double",

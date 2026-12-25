@@ -1,6 +1,6 @@
 import { expect, test } from "./blank.js";
 
-/** The real workers behind their clients. */
+/** The real workers, called as the app does. */
 
 const SETTINGS = {
 	delimiter: ",",
@@ -18,13 +18,13 @@ const SETTINGS = {
 const parse = (page, text, type) =>
 	page.evaluate(
 		async ([text, type, settings]) => {
-			const { parseDataInWorker } = await import("/src/workers/parserClient.js");
+			const { connect } = await import("/src/workers/calls.js");
+			const parser = connect(
+				new URL("/src/workers/parser.worker.js", location.href),
+			);
 			try {
-				const [ds] = await parseDataInWorker(
-					new File([text], `data.${type}`),
-					type,
-					settings,
-				);
+				const file = new File([text], `data.${type}`);
+				const [ds] = await parser("parseData", file, type, settings);
 				return Object.fromEntries(
 					ds.data.map(({ data, refPoint }, i) => [
 						ds.columns[i],
@@ -38,27 +38,24 @@ const parse = (page, text, type) =>
 		[text, type, SETTINGS],
 	);
 
+/** Always through the same connection. */
 const calculate = (page, formula) =>
 	page.evaluate(async (formula) => {
-		const { evaluateFormulaInWorker } = await import(
-			"/src/workers/formulaClient.js"
+		const { connect } = await import("/src/workers/calls.js");
+		globalThis.formulaWorker ??= connect(
+			new URL("/src/workers/formula.worker.js", location.href),
 		);
-		const column = {
-			isFloat64: false,
-			refPoint: 0,
-			bounds: { min: 1, max: 3 },
-			data: new Float32Array([1, 2, 3]),
-		};
-		const result = await evaluateFormulaInWorker({
-			datasetId: "ds",
-			name: "new",
-			formula,
-			columns: ["t"],
-			columnData: [column],
-			rowCount: 3,
-		}).catch((error) => ({ error: error.message }));
-		const { newColumn, error } = result;
-		return error ?? Array.from(newColumn.data, (v) => v + newColumn.refPoint);
+		try {
+			const { column } = await globalThis.formulaWorker("evaluateFormulaSync", {
+				formula,
+				columns: ["t"],
+				columnData: [{ refPoint: 0, data: new Float32Array([1, 2, 3]) }],
+				rowCount: 3,
+			});
+			return Array.from(column.data, (v) => v + column.refPoint);
+		} catch (error) {
+			return error.message;
+		}
 	}, formula);
 
 test("the parser answers with columns or with the reason", async ({ page }) => {
@@ -75,12 +72,17 @@ test("the parser answers with columns or with the reason", async ({ page }) => {
 
 test("the parser gives a taste of a JSON file", async ({ page }) => {
 	const preview = await page.evaluate(async () => {
-		const { previewJsonInWorker } = await import("/src/workers/parserClient.js");
+		const { connect } = await import("/src/workers/calls.js");
+		const parser = connect(
+			new URL("/src/workers/parser.worker.js", location.href),
+		);
 		const rows = Array.from({ length: 50 }, (_, t) => ({ t }));
-		return previewJsonInWorker(new File([JSON.stringify(rows)], "a.json"), 3);
+		return parser("previewJSON", new File([JSON.stringify(rows)], "a.json"), 2);
 	});
-	expect(JSON.stringify(preview)).toContain("t");
-	expect(JSON.stringify(preview)).not.toContain("49");
+	expect(preview).toEqual({
+		preview: '[{"t":0},{"t":1}]',
+		previewTruncated: true,
+	});
 });
 
 test("formulas are computed, or the reason why not", async ({ page }) => {

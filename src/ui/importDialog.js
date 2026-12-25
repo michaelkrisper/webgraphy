@@ -109,7 +109,7 @@ const choice = (id, label, options, value, props) =>
 export function openImportDialog(source, add) {
 	const { type } = source;
 	let { preview, previewTruncated, previewTail } = source;
-	let sheet = source.selectedSheet;
+	let sheet = source.sheets?.[0];
 	let delimiter = "";
 	let decimalPoint = "";
 	let commentChar = "#";

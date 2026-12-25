@@ -33,21 +33,19 @@ export const formulaWorker = {
 	},
 };
 globalThis.Worker = class {
-	postMessage(request) {
+	postMessage({ id, args }) {
 		const answer = () => {
 			let data;
 			try {
-				data = { ...formulaWorker.reply(request), id: request.id };
+				data = { id, result: formulaWorker.reply(...args) };
 			} catch (error) {
-				this.onerror(error);
-				return;
+				data = { id, error };
 			}
 			this.onmessage({ data });
 		};
 		if (formulaWorker.hold) formulaWorker.held.push(answer);
 		else queueMicrotask(answer);
 	}
-	terminate() {}
 };
 
 /** What the browser would still have from the last visit. */
