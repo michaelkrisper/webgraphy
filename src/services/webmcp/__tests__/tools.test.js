@@ -996,10 +996,9 @@ describe("add_calculated_column", () => {
 	});
 
 	it("relays a failed calculation", async () => {
-		formulaWorker.reply = () => ({
-			type: "error",
-			error: "Division by zero everywhere",
-		});
+		formulaWorker.reply = () => {
+			throw new Error("Division by zero everywhere");
+		};
 		await expectError(
 			"add_calculated_column",
 			{ dataset: "ds-1", name: "Ratio", formula: "[Temp] / 0" },

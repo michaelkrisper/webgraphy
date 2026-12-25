@@ -617,21 +617,18 @@ describe("compileFormula — new language features", () => {
 });
 
 describe("evaluateFormulaSync", () => {
-	it("should catch and return Error instances", () => {
+	it("throws when data is missing", () => {
 		const params = {
-			datasetId: "d1",
-			name: "test",
 			formula: "[A] + 1",
 			columns: ["A"],
 			rowCount: 1,
 			columnData: [], // Missing data will cause TypeError when accessed
 		};
 
-		const result = evaluateFormulaSync(params);
-		assert.equal(result.type, "error");
-		if (result.type === "error") {
-			assert.ok(result.error.includes("Cannot read properties of undefined"));
-		}
+		assert.throws(
+			() => evaluateFormulaSync(params),
+			/Cannot read properties of undefined/,
+		);
 	});
 });
 
@@ -647,8 +644,6 @@ describe("evaluateFormulaSync — success paths", () => {
 			refPoint: 0,
 		}));
 		return {
-			datasetId: "d1",
-			name: "calc",
 			formula,
 			columns,
 			rowCount,
@@ -670,34 +665,27 @@ describe("evaluateFormulaSync — success paths", () => {
 			],
 		);
 		const result = evaluateFormulaSync(params);
-		assert.equal(result.type, "success");
-		if (result.type === "success") {
-			const decoded = decode(result.newColumn);
-			[20, 40, 60, 80].forEach((v, i) => near(decoded[i], v, 3));
-			assert.equal(result.sparseXColumn, undefined);
-		}
+		const decoded = decode(result.column);
+		[20, 40, 60, 80].forEach((v, i) => near(decoded[i], v, 3));
+		assert.equal(result.xColumn, undefined);
 	});
 
 	it("returns an error for an invalid (non-compiling) formula", () => {
-		const result = evaluateFormulaSync({
-			datasetId: "d1",
-			name: "calc",
-			formula: "unknownfn([A])",
-			columns: ["A"],
-			rowCount: 1,
-			columnData: [{ data: Float32Array.from([1]), refPoint: 0 }],
-		});
-		assert.equal(result.type, "error");
-		if (result.type === "error") {
-			assert.ok(result.error.includes("Unknown function"));
-		}
+		assert.throws(
+			() =>
+				evaluateFormulaSync({
+					formula: "unknownfn([A])",
+					columns: ["A"],
+					rowCount: 1,
+					columnData: [{ data: Float32Array.from([1]), refPoint: 0 }],
+				}),
+			/Unknown function/,
+		);
 	});
 
 	it("evaluates a linear regression formula via the regression path", () => {
 		// y = 2x + 1
 		const result = evaluateFormulaSync({
-			datasetId: "d1",
-			name: "fit",
 			formula: "linreg([Y])",
 			columns: ["X", "Y"],
 			rowCount: 5,
@@ -706,12 +694,9 @@ describe("evaluateFormulaSync — success paths", () => {
 				{ data: Float32Array.from([1, 3, 5, 7, 9]), refPoint: 0 },
 			],
 		});
-		assert.equal(result.type, "success");
-		if (result.type === "success") {
-			const decoded = decode(result.newColumn);
-			near(decoded[0], 1, 1);
-			near(decoded[4], 9, 1);
-		}
+		const decoded = decode(result.column);
+		near(decoded[0], 1, 1);
+		near(decoded[4], 9, 1);
 	});
 
 	it("evaluates an avgDay group average into a sparse X/Y pair", () => {
@@ -726,26 +711,24 @@ describe("evaluateFormulaSync — success paths", () => {
 			],
 		);
 		const result = evaluateFormulaSync(params);
-		assert.equal(result.type, "success");
-		if (result.type === "success") {
-			assert.equal(result.newColumn.data.length, 2);
-			const decoded = decode(result.newColumn);
-			[15, 150].forEach((v, i) => near(decoded[i], v, 2));
-			assert.notEqual(result.sparseXColumn, undefined);
-			assert.equal(result.sparseXColumn?.data.length, 2);
-		}
+		assert.equal(result.column.data.length, 2);
+		const decoded = decode(result.column);
+		[15, 150].forEach((v, i) => near(decoded[i], v, 2));
+		assert.notEqual(result.xColumn, undefined);
+		assert.equal(result.xColumn?.data.length, 2);
 	});
 
 	it("returns an error when the group-average column is missing", () => {
-		const result = evaluateFormulaSync({
-			datasetId: "d1",
-			name: "calc",
-			formula: "avgDay([Missing])",
-			columns: ["Time", "Value"],
-			rowCount: 1,
-			columnData: [{ data: Float32Array.from([0]), refPoint: 0 }],
-		});
-		assert.equal(result.type, "error");
+		assert.throws(
+			() =>
+				evaluateFormulaSync({
+					formula: "avgDay([Missing])",
+					columns: ["Time", "Value"],
+					rowCount: 1,
+					columnData: [{ data: Float32Array.from([0]), refPoint: 0 }],
+				}),
+			/Missing/,
+		);
 	});
 
 	it("applies center alignment for legacy rolling averages (avgNc)", () => {
@@ -758,13 +741,10 @@ describe("evaluateFormulaSync — success paths", () => {
 			],
 		);
 		const result = evaluateFormulaSync(params);
-		assert.equal(result.type, "success");
-		if (result.type === "success") {
-			// Unaligned avg3 = [0,5,10,20,30]; center shift of 1 pulls each value
-			// one row earlier, clamping the tail.
-			const decoded = decode(result.newColumn);
-			[5, 10, 20, 30, 30].forEach((v, i) => near(decoded[i], v, 2));
-		}
+		// Unaligned avg3 = [0,5,10,20,30]; center shift of 1 pulls each value
+		// one row earlier, clamping the tail.
+		const decoded = decode(result.column);
+		[5, 10, 20, 30, 30].forEach((v, i) => near(decoded[i], v, 2));
 	});
 
 	it("applies right alignment for legacy rolling averages (avgNr)", () => {
@@ -777,12 +757,9 @@ describe("evaluateFormulaSync — success paths", () => {
 			],
 		);
 		const result = evaluateFormulaSync(params);
-		assert.equal(result.type, "success");
-		if (result.type === "success") {
-			// Right shift of 2 over avg3 = [0,5,10,20,30] ⇒ [10,20,30,30,30].
-			const decoded = decode(result.newColumn);
-			[10, 20, 30, 30, 30].forEach((v, i) => near(decoded[i], v, 2));
-		}
+		// Right shift of 2 over avg3 = [0,5,10,20,30] ⇒ [10,20,30,30,30].
+		const decoded = decode(result.column);
+		[10, 20, 30, 30, 30].forEach((v, i) => near(decoded[i], v, 2));
 	});
 
 	it("handles the new-form rolling(...) literal-argument alignment", () => {
@@ -795,12 +772,9 @@ describe("evaluateFormulaSync — success paths", () => {
 			],
 		);
 		const result = evaluateFormulaSync(params);
-		assert.equal(result.type, "success");
-		if (result.type === "success") {
-			const decoded = decode(result.newColumn);
-			assert.equal(decoded.length, 5);
-			decoded.forEach((v) => assert.equal(Number.isFinite(v), true));
-		}
+		const decoded = decode(result.column);
+		assert.equal(decoded.length, 5);
+		decoded.forEach((v) => assert.equal(Number.isFinite(v), true));
 	});
 
 	it("handles the new-form rollingTime(...) alignment with a time window", () => {
@@ -813,10 +787,7 @@ describe("evaluateFormulaSync — success paths", () => {
 			],
 		);
 		const result = evaluateFormulaSync(params);
-		assert.equal(result.type, "success");
-		if (result.type === "success") {
-			assert.equal(decode(result.newColumn).length, 5);
-		}
+		assert.equal(decode(result.column).length, 5);
 	});
 });
 

@@ -1,3 +1,4 @@
+/** @import { DataColumn } from "../../services/persistence.js" */
 import { timeColumnIndex } from "../columns.js";
 import { processRawColumn } from "../data-processing.js";
 import {
@@ -7,17 +8,17 @@ import {
 	logisticRegression,
 	polynomialRegression,
 } from "../regression.js";
-/**
- * @import {
- *   FormulaWorkerParams,
- *   FormulaEvaluationResult,
- *   Granularity,
- * } from "./types.js"
- */
+/** @import { FormulaParams, Granularity } from "./types.js" */
 import { FormulaError } from "./types.js";
 import { compileFormula } from "./compile.js";
 import { toMillis } from "./date.js";
 import { matchRegressionFormula } from "./regressionMatch.js";
+
+/** @param {Float64Array} values @returns {DataColumn} */
+const columnOf = (values) => ({
+	isFloat64: false,
+	...processRawColumn(values),
+});
 
 // ── Whole-column passes (regression + group-aggregate) ─────────────────────
 
@@ -79,9 +80,7 @@ export function tryRegressionFormula(formula, columns, rowCount, columnData) {
  * @param {string[]} columns
  * @param {number} rowCount
  * @param {{ data: Float32Array; refPoint: number }[]} columnData
- * @param {string} [datasetId]
- * @param {string} [name]
- * @returns {FormulaEvaluationResult}
+ * @returns {{ column: DataColumn, xColumn: DataColumn }}
  */
 export function evaluateGroupAverage(
 	groupAvgMatch,
@@ -89,8 +88,6 @@ export function evaluateGroupAverage(
 	columns,
 	rowCount,
 	columnData,
-	datasetId,
-	name,
 ) {
 	const granularity = /** @type {Granularity} */ (
 		groupAvgMatch[1].toLowerCase()
@@ -101,9 +98,7 @@ export function evaluateGroupAverage(
 	const colName = groupAvgMatch[3];
 
 	const compiled = compileFormula(formula, columns);
-	if (compiled.error) {
-		return { type: "error", error: compiled.error };
-	}
+	if (compiled.error) throw new Error(compiled.error);
 
 	// As in compileFormula column 0 stands in when no time/date column exists.
 	const timeGlobalIdx = Math.max(0, timeColumnIndex(columns));
@@ -113,15 +108,12 @@ export function evaluateGroupAverage(
 			idx = columns.findIndex((c) => c.endsWith(`: ${colName}`) || c === colName);
 		return idx;
 	})();
-	if (valueGlobalIdx === -1) {
-		return { type: "error", error: `Column not found: ${colName}` };
-	}
+	if (valueGlobalIdx === -1) throw new Error(`Column not found: ${colName}`);
 
 	const localTimeIdx = compiled.usedColumnIndices.indexOf(timeGlobalIdx);
 	const localValueIdx = compiled.usedColumnIndices.indexOf(valueGlobalIdx);
-	if (localTimeIdx === -1 || localValueIdx === -1) {
-		return { type: "error", error: "Could not resolve column indices" };
-	}
+	if (localTimeIdx === -1 || localValueIdx === -1)
+		throw new Error("Could not resolve column indices");
 
 	const timeCol = columnData[localTimeIdx];
 	const valCol = columnData[localValueIdx];
@@ -196,25 +188,7 @@ export function evaluateGroupAverage(
 		sortedY[i] = compactY[order[i]];
 	}
 
-	const processedX = processRawColumn(sortedX);
-	const processedY = processRawColumn(sortedY);
-	return {
-		type: "success",
-		newColumn: {
-			isFloat64: false,
-			refPoint: processedY.refPoint,
-			bounds: processedY.bounds,
-			data: processedY.data,
-		},
-		sparseXColumn: {
-			isFloat64: false,
-			refPoint: processedX.refPoint,
-			bounds: processedX.bounds,
-			data: processedX.data,
-		},
-		datasetId,
-		name,
-	};
+	return { column: columnOf(sortedY), xColumn: columnOf(sortedX) };
 }
 
 /**
@@ -331,85 +305,52 @@ export function applyRollingAverageAlignment(
 }
 
 /**
- * @param {FormulaWorkerParams} params
- * @returns {FormulaEvaluationResult}
+ * Computes a column. Throws if the formula or its data are no good.
+ * @param {FormulaParams} params
+ * @returns {{ column: DataColumn, xColumn?: DataColumn }} with `xColumn` when
+ *   the result has rows of its own (avgDay, avgHour, …)
  */
-export function evaluateFormulaSync(params) {
-	const { datasetId, name, formula, columns, rowCount, columnData } = params;
+export function evaluateFormulaSync({
+	formula,
+	columns,
+	rowCount,
+	columnData,
+}) {
+	const regression = tryRegressionFormula(
+		formula,
+		columns,
+		rowCount,
+		columnData,
+	);
+	if (regression) return { column: columnOf(regression) };
 
-	try {
-		const regressionResult = tryRegressionFormula(
+	const groupAvgMatch = formula
+		.trim()
+		.match(/^avg(day|hour|minute|second)([lcr])?\(\[(.+)\]\)$/i);
+	if (groupAvgMatch)
+		return evaluateGroupAverage(
+			groupAvgMatch,
 			formula,
 			columns,
 			rowCount,
 			columnData,
 		);
-		if (regressionResult) {
-			const processed = processRawColumn(regressionResult);
-			return {
-				type: "success",
-				newColumn: {
-					isFloat64: false,
-					refPoint: processed.refPoint,
-					bounds: processed.bounds,
-					data: processed.data,
-				},
-				datasetId,
-				name,
-			};
+
+	const { evaluate, usedColumnIndices, error, createContext } = compileFormula(
+		formula,
+		columns,
+	);
+	if (error) throw new Error(error);
+
+	const result = new Float64Array(rowCount);
+	const rowValues = new Array(usedColumnIndices.length);
+	const ctx = createContext?.();
+	for (let i = 0; i < rowCount; i++) {
+		for (let j = 0; j < usedColumnIndices.length; j++) {
+			rowValues[j] = columnData[j].data[i] + columnData[j].refPoint;
 		}
-
-		const groupAvgMatch = formula
-			.trim()
-			.match(/^avg(day|hour|minute|second)([lcr])?\(\[(.+)\]\)$/i);
-		if (groupAvgMatch) {
-			return evaluateGroupAverage(
-				groupAvgMatch,
-				formula,
-				columns,
-				rowCount,
-				columnData,
-				datasetId,
-				name,
-			);
-		}
-
-		const { evaluate, usedColumnIndices, error, createContext } = compileFormula(
-			formula,
-			columns,
-		);
-		if (error) return { type: "error", error };
-
-		const resultData = new Float64Array(rowCount);
-		const rowValues = new Array(usedColumnIndices.length);
-		const ctx = createContext ? createContext() : undefined;
-
-		for (let i = 0; i < rowCount; i++) {
-			for (let j = 0; j < usedColumnIndices.length; j++) {
-				rowValues[j] = columnData[j].data[i] + columnData[j].refPoint;
-			}
-			resultData[i] = evaluate(rowValues, ctx);
-		}
-
-		applyRollingAverageAlignment(formula, resultData, rowCount, columnData);
-
-		const processed = processRawColumn(resultData);
-
-		return {
-			type: "success",
-			newColumn: {
-				isFloat64: false,
-				refPoint: processed.refPoint,
-				bounds: processed.bounds,
-				data: processed.data,
-			},
-			datasetId,
-			name,
-		};
-	} catch (err) {
-		return {
-			type: "error",
-			error: err instanceof Error ? err.message : String(err),
-		};
+		result[i] = evaluate(rowValues, ctx);
 	}
+	applyRollingAverageAlignment(formula, result, rowCount, columnData);
+	return { column: columnOf(result) };
 }

@@ -202,14 +202,12 @@ describe("evaluateGroupAverage", () => {
 			columnData,
 		);
 
-		assert.equal(result.type, "success");
-		if (result.type !== "success") return;
 		// Two hourly buckets -> a compact two-row sub-dataset.
-		assert.equal(result.newColumn?.data.length, 2);
-		assert.equal(result.sparseXColumn?.data.length, 2);
+		assert.equal(result.column.data.length, 2);
+		assert.equal(result.xColumn.data.length, 2);
 
-		const ys = Array.from(result.newColumn.data).map(
-			(v) => v + result.newColumn.refPoint,
+		const ys = Array.from(result.column.data).map(
+			(v) => v + result.column.refPoint,
 		);
 		near(ys[0], 15, 4);
 		near(ys[1], 150, 4);
@@ -217,31 +215,31 @@ describe("evaluateGroupAverage", () => {
 
 	it("reports an unknown value column instead of producing a column", () => {
 		const formula = "avghour([Nope])";
-		const result = evaluateGroupAverage(
-			matchFor(formula),
-			formula,
-			columns,
-			times.length,
-			columnData,
+		assert.throws(
+			() =>
+				evaluateGroupAverage(
+					matchFor(formula),
+					formula,
+					columns,
+					times.length,
+					columnData,
+				),
+			/Nope/,
 		);
-
-		assert.equal(result.type, "error");
-		if (result.type !== "error") return;
-		assert.ok(result.error.includes("Nope"));
 	});
 
 	it("surfaces a compile error from the underlying formula", () => {
 		const formula = "avghour([Value])";
-		const result = evaluateGroupAverage(
-			matchFor(formula),
-			// A formula the compiler rejects; the group pass must not swallow it.
-			"[Value] +",
-			columns,
-			times.length,
-			columnData,
+		assert.throws(() =>
+			evaluateGroupAverage(
+				matchFor(formula),
+				// A formula the compiler rejects; the group pass must not swallow it.
+				"[Value] +",
+				columns,
+				times.length,
+				columnData,
+			),
 		);
-
-		assert.equal(result.type, "error");
 	});
 
 	it("places the representative point according to the alignment flag", () => {
@@ -253,10 +251,8 @@ describe("evaluateGroupAverage", () => {
 				times.length,
 				columnData,
 			);
-			assert.equal(result.type, "success");
-			if (result.type !== "success") return [];
-			return Array.from(result.sparseXColumn.data).map(
-				(v) => v + result.sparseXColumn.refPoint,
+			return Array.from(result.xColumn.data).map(
+				(v) => v + result.xColumn.refPoint,
 			);
 		};
 
@@ -282,28 +278,8 @@ describe("evaluateGroupAverage", () => {
 			columnData,
 		);
 
-		assert.equal(result.type, "success");
-		if (result.type !== "success") return;
 		// Minute buckets keep all four samples apart, unlike the hourly case.
-		assert.equal(result.newColumn?.data.length, 4);
-	});
-
-	it("passes the dataset id and name through to the result", () => {
-		const formula = "avghour([Value])";
-		const result = evaluateGroupAverage(
-			matchFor(formula),
-			formula,
-			columns,
-			times.length,
-			columnData,
-			"ds-1",
-			"Hourly",
-		);
-
-		assert.equal(result.type, "success");
-		if (result.type !== "success") return;
-		assert.equal(result.datasetId, "ds-1");
-		assert.equal(result.name, "Hourly");
+		assert.equal(result.column.data.length, 4);
 	});
 
 	it("emits rows in ascending x even when the input is unordered", () => {
@@ -319,10 +295,8 @@ describe("evaluateGroupAverage", () => {
 			[asColumn(unorderedValues), asColumn(unorderedTimes)],
 		);
 
-		assert.equal(result.type, "success");
-		if (result.type !== "success") return;
-		const xs = Array.from(result.sparseXColumn.data).map(
-			(v) => v + result.sparseXColumn.refPoint,
+		const xs = Array.from(result.xColumn.data).map(
+			(v) => v + result.xColumn.refPoint,
 		);
 		for (let i = 1; i < xs.length; i++) {
 			assert.ok(xs[i] >= xs[i - 1]);

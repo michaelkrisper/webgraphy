@@ -358,11 +358,7 @@ describe("a calculated column", () => {
 		assert.deepEqual(store().datasets[0].columns, ["Time", "Value"]);
 	});
 
-	it("reports a calculation that fails or a worker that dies", async () => {
-		formulaWorker.reply = () => ({ type: "error", error: "Too hard" });
-		assert.equal((await add("C", "[Value]")).error, "Too hard");
-		formulaWorker.reply = () => ({ type: "error" });
-		assert.equal((await add("C", "[Value]")).error, "Calculation failed");
+	it("reports a calculation that fails", async () => {
 		formulaWorker.reply = () => {
 			throw new Error("Out of memory");
 		};

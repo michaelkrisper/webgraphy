@@ -164,7 +164,6 @@ export const graphStore = createStore((set, get) => ({
 			// A formula cannot use the column it is replacing.
 			const { column, xColumn } = await calculateColumn(
 				replaced === undefined ? before : withoutColumn(before, replaced),
-				target,
 				formula,
 			);
 			// Meanwhile the user may have gone on.
