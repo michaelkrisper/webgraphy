@@ -339,10 +339,7 @@ export function openFormulaDialog(dataset, edited) {
 				),
 				primaryButton(
 					calculating
-						? [
-								el("span", { class: "calc-spinner" }),
-								el("span", null, "Calculating..."),
-							]
+						? "Calculating…"
 						: [
 								icon(Check, 18),
 								el("span", null, edited ? "Save Column" : "Create Column"),

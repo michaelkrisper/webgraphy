@@ -1,4 +1,49 @@
-/** @import { ParseConfig } from "./parser-types.js" */
+/** @import { ColumnConfigEntry, ParseConfig, ParserResult } from "./parser-types.js" */
+
+/**
+ * A column while its file is being read.
+ * @typedef {object} OpenColumn
+ * @property {number} index in the file
+ * @property {string} name
+ * @property {ColumnConfigEntry | undefined} config
+ * @property {Float64Array} values
+ * @property {Map<string, number>} categories
+ */
+
+/**
+ * The columns of a file but for those to ignore, with room for some rows.
+ * @param {string[]} headers
+ * @param {ColumnConfigEntry[]} configs
+ * @param {number} capacity
+ * @returns {OpenColumn[]}
+ */
+export function openColumns(headers, configs, capacity) {
+	const byIndex = new Map(configs.map((config) => [config.index, config]));
+	return headers
+		.map((header, index) => {
+			const config = byIndex.get(index);
+			return {
+				index,
+				name: config?.name || header,
+				config,
+				values: new Float64Array(config?.type === "ignore" ? 0 : capacity),
+				categories: new Map(),
+			};
+		})
+		.filter(({ config }) => config?.type !== "ignore");
+}
+
+/**
+ * @param {OpenColumn[]} columns
+ * @param {number} rowCount
+ * @returns {ParserResult}
+ */
+export const parsedColumns = (columns, rowCount) => ({
+	columns: columns.map(({ name }) => name),
+	rowCount,
+	data: columns.map(({ values }) => values.subarray(0, rowCount)),
+	categoricalMaps: columns.map(({ categories }) => categories),
+});
 
 /**
  * @param {string} val

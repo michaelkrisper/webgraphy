@@ -1,6 +1,6 @@
 import { secureJSONParse } from "./json.js";
-/** @import { ParseSettings, ColumnConfigEntry } from "./parser-types.js" */
-import { parseValue } from "./value-parser.js";
+/** @import { ParseSettings } from "./parser-types.js" */
+import { openColumns, parsedColumns, parseValue } from "./value-parser.js";
 
 /**
  * @param {Blob} file
@@ -48,62 +48,17 @@ export async function parseJSON(file, settings) {
 	if (!Array.isArray(raw) || raw.length === 0)
 		throw new Error("Invalid JSON format: Expected a non-empty array of objects");
 
-	const allHeaders = Object.keys(raw[0]);
-	const rowCount = raw.length;
-
-	/** @type {Map<number, ColumnConfigEntry>} */
-	const configMap = new Map();
-	for (let i = 0; i < columnConfigs.length; i++) {
-		configMap.set(columnConfigs[i].index, columnConfigs[i]);
-	}
-
-	const configsByIndex = new Array(allHeaders.length);
-	for (let j = 0; j < allHeaders.length; j++) {
-		configsByIndex[j] = configMap.get(j);
-	}
-
-	/** @type {number[]} */
-	const activeCols = [];
-	/** @type {string[]} */
-	const finalHeaders = [];
-	for (let j = 0; j < allHeaders.length; j++) {
-		if (configsByIndex[j]?.type !== "ignore") {
-			activeCols.push(j);
-			finalHeaders.push(configsByIndex[j]?.name || allHeaders[j]);
-		}
-	}
-	const numActive = activeCols.length;
-
-	// Column-major: data[col][row]. Lets us hand Float64Array slices to WebGL without per-row copies.
-	/** @type {Float64Array[]} */
-	const data = new Array(numActive);
-	for (let k = 0; k < numActive; k++) {
-		data[k] = new Float64Array(rowCount);
-	}
-
-	const categoricalMaps = new Array(numActive)
-		.fill(null)
-		.map(() => /** @type {Map<string, number>} */ (new Map()));
+	const headers = Object.keys(raw[0]);
+	const columns = openColumns(headers, columnConfigs, raw.length);
 	const isComma = decimalPoint === ",";
-
-	for (let i = 0; i < rowCount; i++) {
-		const row = raw[i];
-
-		for (let k = 0; k < numActive; k++) {
-			const j = activeCols[k];
-			const header = allHeaders[j];
-			const config = configsByIndex[j];
-
-			const val = row[header];
-			const valStr = val === undefined || val === null ? "" : String(val);
-			data[k][i] = parseValue(valStr, config, isComma, categoricalMaps[k]);
-		}
+	for (const [i, row] of raw.entries()) {
+		for (const { index, config, values, categories } of columns)
+			values[i] = parseValue(
+				String(row[headers[index]] ?? ""),
+				config,
+				isComma,
+				categories,
+			);
 	}
-
-	return {
-		columns: finalHeaders,
-		rowCount: rowCount,
-		data: data,
-		categoricalMaps,
-	};
+	return parsedColumns(columns, raw.length);
 }

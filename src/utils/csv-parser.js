@@ -1,6 +1,7 @@
-/** @import { ParseSettings, ColumnConfigEntry } from "./parser-types.js" */
+/** @import { ParseSettings } from "./parser-types.js" */
 import { createLineDecoder } from "./textEncoding.js";
-import { parseValue } from "./value-parser.js";
+import { openColumns, parsedColumns, parseValue } from "./value-parser.js";
+/** @import { OpenColumn } from "./value-parser.js" */
 
 const QUOTE = 34;
 /** Longest quoted cell, in lines; past it the quote was a stray character. */
@@ -13,13 +14,12 @@ const MAX_QUOTED_LINES = 100;
  * @returns {string[]}
  */
 export function splitCSVLine(line, delimiter) {
-	if (delimiter.length !== 1) return line.split(delimiter);
 	const delimChar = delimiter.charCodeAt(0);
 	/** @type {string[]} */
 	const vals = [];
 	let start = 0;
 	for (;;) {
-		const end = findNextDelimiterIndex(line, start, line.length, delimChar);
+		const end = cellEnd(line, start, delimChar);
 		vals.push(line.substring(start, end));
 		if (end >= line.length) return vals;
 		start = end + 1;
@@ -101,9 +101,7 @@ function endsInQuotes(line, delimChar, open) {
  * @returns {{ records: string[]; rest: string[] }}
  */
 export function joinQuotedLines(lines, delimiter, final) {
-	if (delimiter.length !== 1 || !lines.some((l) => l.includes('"'))) {
-		return { records: lines, rest: [] };
-	}
+	if (!lines.some((l) => l.includes('"'))) return { records: lines, rest: [] };
 	const delimChar = delimiter.charCodeAt(0);
 	/** @type {string[]} */
 	const records = [];
@@ -132,66 +130,14 @@ export function joinQuotedLines(lines, delimiter, final) {
 }
 
 /**
- * @param {string} line
- * @param {string} delimiter
- * @param {ColumnConfigEntry[]} columnConfigs
- * @param {number} capacity
- */
-function processCSVHeader(line, delimiter, columnConfigs, capacity) {
-	const headers = headerNames(line, delimiter);
-
-	/** @type {Map<number, ColumnConfigEntry>} */
-	const configMap = new Map();
-	for (let i = 0; i < columnConfigs.length; i++) {
-		configMap.set(columnConfigs[i].index, columnConfigs[i]);
-	}
-
-	const configsByIndex = new Array(headers.length);
-	for (let j = 0; j < headers.length; j++) {
-		configsByIndex[j] = configMap.get(j);
-	}
-
-	/** @type {number[]} */
-	const activeCols = [];
-	/** @type {string[]} */
-	const finalHeaders = [];
-
-	for (let j = 0; j < headers.length; j++) {
-		if (configsByIndex[j]?.type !== "ignore") {
-			activeCols.push(j);
-			finalHeaders.push(configsByIndex[j]?.name || headers[j]);
-		}
-	}
-
-	const numActive = activeCols.length;
-	const data = new Array(numActive);
-	for (let k = 0; k < numActive; k++) {
-		data[k] = new Float64Array(capacity);
-	}
-
-	const categoricalMaps = new Array(numActive)
-		.fill(null)
-		.map(() => /** @type {Map<string, number>} */ (new Map()));
-
-	return {
-		configsByIndex,
-		activeCols,
-		finalHeaders,
-		numActive,
-		data,
-		categoricalMaps,
-	};
-}
-
-/**
  * End of the cell starting at `start`; quotes only count at its beginning.
  * @param {string} line
  * @param {number} start
- * @param {number} lineLen
  * @param {number} delimChar
  * @returns {number}
  */
-function findNextDelimiterIndex(line, start, lineLen, delimChar) {
+function cellEnd(line, start, delimChar) {
+	const lineLen = line.length;
 	let end = start;
 	let c = line.charCodeAt(end);
 	while (end < lineLen && c <= 32 && c !== delimChar) {
@@ -237,88 +183,66 @@ function extractCSVValue(line, start, end) {
 	return "";
 }
 
+const POWERS_OF_TEN = Array.from({ length: 16 }, (_, i) => 10 ** i);
+/** Where the number ends that `plainNumber` has read. */
+let numberEnd = 0;
+
+/**
+ * Reads the cell at `start` without cutting it out of the line, if it holds
+ * nothing but a number like -12.5; else NaN. Up to 15 digits and the power of
+ * ten are exact as doubles, so their quotient is what `Number` would give.
+ * @param {string} line
+ * @param {number} start
+ * @param {number} delimChar
+ * @param {number} pointChar
+ * @returns {number}
+ */
+function plainNumber(line, start, delimChar, pointChar) {
+	const negative = line.charCodeAt(start) === 45;
+	const first = negative ? start + 1 : start;
+	let at = first;
+	let digits = 0;
+	let point = -1;
+	for (; at < line.length; at++) {
+		const c = line.charCodeAt(at);
+		if (c >= 48 && c <= 57) digits = digits * 10 + c - 48;
+		else if (c === delimChar) break;
+		else if (c === pointChar && point < 0) point = at;
+		else return NaN;
+	}
+	const count = at - first - (point < 0 ? 0 : 1);
+	if (count < 1 || count > 15) return NaN;
+	numberEnd = at;
+	const value = point < 0 ? digits : digits / POWERS_OF_TEN[at - point - 1];
+	return negative ? -value : value;
+}
+
 /**
  * @param {string} line
- * @param {string} delimiter
- * @param {number} numActive
- * @param {number[]} activeCols
- * @param {(ColumnConfigEntry | undefined)[]} configsByIndex
+ * @param {number} delimChar
  * @param {boolean} isComma
- * @param {Map<string, number>[]} categoricalMaps
- * @param {number} actualRowCount
- * @param {Float64Array[]} data
+ * @param {OpenColumn[]} columns
+ * @param {number} row
  */
-function processCSVRow(
-	line,
-	delimiter,
-	numActive,
-	activeCols,
-	configsByIndex,
-	isComma,
-	categoricalMaps,
-	actualRowCount,
-	data,
-) {
-	// Optimization: When the delimiter is a single character, avoiding String.split()
-	// and manually iterating over the string provides a significant performance boost
-	// because it prevents the allocation of intermediate arrays and strings for discarded columns.
-	const delimLen = delimiter.length;
-
-	if (delimLen === 1) {
-		let start = 0;
-		let currentCol = 0;
-		const delimChar = delimiter.charCodeAt(0);
-		const lineLen = line.length;
-
-		for (let k = 0; k < numActive; k++) {
-			const targetCol = activeCols[k];
-
-			// Fast forward to target column
-			while (currentCol < targetCol && start < lineLen) {
-				start = findNextDelimiterIndex(line, start, lineLen, delimChar);
-				if (start < lineLen) {
-					start++;
-					currentCol++;
-				}
-			}
-
-			let val = "";
-			if (start < lineLen) {
-				const end = findNextDelimiterIndex(line, start, lineLen, delimChar);
-				val = extractCSVValue(line, start, end);
-				start = end + 1;
-				currentCol++;
-			} else if (start === lineLen) {
-				// Handle empty value at the very end of line if we expect it
-				if (currentCol < targetCol) {
-					val = "";
-				}
-				// Move past so we don't process it again
-				start++;
-				currentCol++;
-			}
-
-			data[k][actualRowCount] = parseValue(
-				val,
-				configsByIndex[activeCols[k]],
-				isComma,
-				categoricalMaps[k],
-			);
+function readRow(line, delimChar, isComma, columns, row) {
+	const pointChar = isComma ? 44 : 46;
+	let start = 0;
+	let index = 0;
+	for (const { index: wanted, config, values, categories } of columns) {
+		for (; index < wanted; index++) start = cellEnd(line, start, delimChar) + 1;
+		const type = config?.type;
+		let value =
+			type === "date" || type === "categorical"
+				? NaN
+				: plainNumber(line, start, delimChar, pointChar);
+		if (Number.isNaN(value)) {
+			numberEnd = cellEnd(line, start, delimChar);
+			const text = extractCSVValue(line, start, numberEnd);
+			value = parseValue(text, config, isComma, categories);
 		}
-	} else {
-		// Fallback for multi-character delimiters
-		const values = line.split(delimiter);
-		for (let k = 0; k < numActive; k++) {
-			const j = activeCols[k];
-			const val = values[j] === undefined ? "" : cellText(values[j]);
-
-			data[k][actualRowCount] = parseValue(
-				val,
-				configsByIndex[j],
-				isComma,
-				categoricalMaps[k],
-			);
-		}
+		values[row] = value;
+		start = numberEnd + 1;
+		index++;
 	}
 }
 
@@ -357,98 +281,47 @@ export async function parseCSV(file, settings) {
 		columnConfigs = [],
 	} = settings || {};
 
-	let lineCount = 0;
-	let actualRowCount = 0;
-
-	// We don't know the rowCount in advance when streaming, start with a reasonable capacity and double it when needed
-	let capacity = 100000;
-
-	let numActive = 0;
-	/** @type {number[]} */
-	let activeCols = [];
-	/** @type {string[]} */
-	let finalHeaders = [];
-	/** @type {(ColumnConfigEntry | undefined)[]} */
-	let configsByIndex = [];
-	/** @type {Float64Array[]} */
-	let data = [];
-	/** @type {Map<string, number>[]} */
-	let categoricalMaps = [];
+	const delimChar = delimiter.charCodeAt(0);
 	const isComma = decimalPoint === ",";
-
-	let isFirstLine = true;
+	let lineCount = 0;
+	let rowCount = 0;
+	// How many rows there are only shows at the end.
+	let capacity = 100_000;
+	/** @type {OpenColumn[] | undefined} */
+	let columns;
 
 	for await (const records of readRecords(file, delimiter)) {
-		for (let i = 0; i < records.length; i++) {
-			// Not trimmed: a leading tab is an empty first cell.
-			const line = records[i];
-
+		// Not trimmed: a leading tab is an empty first cell.
+		for (const line of records) {
 			// Blank and comment lines do not count towards `startRow`, as in the
 			// import dialog's preview.
 			if (!line.trim()) continue;
 			if (commentChar && line.trimStart().startsWith(commentChar)) continue;
 
-			if (isFirstLine && lineCount === startRow - 1) {
-				const headerResult = processCSVHeader(
-					line,
-					delimiter,
-					columnConfigs,
-					capacity,
-				);
-				configsByIndex = headerResult.configsByIndex;
-				activeCols = headerResult.activeCols;
-				finalHeaders = headerResult.finalHeaders;
-				numActive = headerResult.numActive;
-				data = headerResult.data;
-				categoricalMaps = headerResult.categoricalMaps;
-				isFirstLine = false;
-			}
-
-			if (lineCount >= startRow && !isFirstLine) {
-				// Ensure capacity
-				if (actualRowCount >= capacity) {
-					capacity *= 2;
-					for (let k = 0; k < numActive; k++) {
-						const newData = new Float64Array(capacity);
-						newData.set(data[k]);
-						data[k] = newData;
-					}
-				}
-
-				processCSVRow(
-					line,
-					delimiter,
-					numActive,
-					activeCols,
-					configsByIndex,
-					isComma,
-					categoricalMaps,
-					actualRowCount,
-					data,
-				);
-				actualRowCount++;
-			}
 			lineCount++;
+			if (!columns) {
+				if (lineCount === startRow)
+					columns = openColumns(
+						headerNames(line, delimiter),
+						columnConfigs,
+						capacity,
+					);
+				continue;
+			}
+			if (rowCount === capacity) {
+				capacity *= 2;
+				for (const column of columns) {
+					const values = new Float64Array(capacity);
+					values.set(column.values);
+					column.values = values;
+				}
+			}
+			readRow(line, delimChar, isComma, columns, rowCount++);
 		}
 	}
 
-	if (actualRowCount === 0 && lineCount === 0) {
-		throw new Error("Empty CSV file");
-	}
-	if (isFirstLine) {
+	if (lineCount === 0) throw new Error("Empty CSV file");
+	if (!columns)
 		throw new Error(`the file has no row ${startRow} to read column names from`);
-	}
-
-	for (let k = 0; k < numActive; k++) {
-		if (data[k].length !== actualRowCount) {
-			data[k] = data[k].subarray(0, actualRowCount);
-		}
-	}
-
-	return {
-		columns: finalHeaders,
-		rowCount: actualRowCount,
-		data: data,
-		categoricalMaps,
-	};
+	return parsedColumns(columns, rowCount);
 }

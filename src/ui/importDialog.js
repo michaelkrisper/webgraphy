@@ -492,9 +492,7 @@ export function openImportDialog(source, add) {
 					{ disabled: importing },
 				),
 				primaryButton(
-					importing
-						? [el("span", { class: "calc-spinner" }), "Importing…"]
-						: [icon(Check, 16), "Import Data"],
+					importing ? "Importing…" : [icon(Check, 16), "Import Data"],
 					"Imports the file with these settings as a new data source",
 					() => void runImport(),
 					{
