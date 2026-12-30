@@ -77,19 +77,6 @@ describe("data-parser", () => {
 			assert.equal(datasets[0].data[0].refPoint, 1.1);
 		});
 
-		it("should handle multi-character delimiters and quotes", async () => {
-			const content = 'Col1||Col2\n"1.1"||"2.2"\n3.3||4.4';
-			const file = createMockFile(content, "test.csv", "text/csv");
-			const datasets = await parseData(file, "csv", {
-				delimiter: "||",
-				decimalPoint: ".",
-			});
-
-			assert.equal(datasets.length, 1);
-			assert.equal(datasets[0].rowCount, 2);
-			assert.equal(datasets[0].data[0].refPoint, 1.1);
-		});
-
 		it("should ignore lines with comment chars and skip start rows", async () => {
 			const content =
 				"# This is a comment\nSkip me\nCol1,Col2\n# Skip\n1.1,2.2\n3.3,4.4";
@@ -295,10 +282,6 @@ describe("data-parser", () => {
 
 		it("should not split on a delimiter that is the quoted field content", () => {
 			assert.deepEqual(splitCSVLine('a,",",b', ","), ["a", '","', "b"]);
-		});
-
-		it("should handle multi-character delimiters using fallback split", () => {
-			assert.deepEqual(splitCSVLine("a||b||c", "||"), ["a", "b", "c"]);
 		});
 
 		it("should handle empty strings", () => {

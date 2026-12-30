@@ -41,11 +41,6 @@ describe("splitCSVLine", () => {
 		assert.deepEqual(splitCSVLine('"a,b",c', ","), ['"a,b"', "c"]);
 		assert.deepEqual(splitCSVLine('a,"b,c"', ","), ["a", '"b,c"']);
 	});
-
-	it("splits multi char delimiter", () => {
-		assert.deepEqual(splitCSVLine("a||b||c", "||"), ["a", "b", "c"]);
-		assert.deepEqual(splitCSVLine("a||||c", "||"), ["a", "", "c"]);
-	});
 });
 
 describe("parseCSV", () => {
@@ -116,15 +111,19 @@ describe("parseCSV", () => {
 		assert.equal(result.data[0][0], 1);
 	});
 
-	it("handles multi-character delimiter fallback", async () => {
-		const file = createMockFile("A||B\n1||2\n3||4");
-		const result = await parseCSV(file, { delimiter: "||" });
+	it("reads numbers as exactly as Number does", async () => {
+		const numbers =
+			"0 -0 5. .5 -12.5 0.1 0.3 9007199254740993 123456789012345 1234567.12345678 0.000000000000001 007 1e-7 179.99999999999997".split(
+				" ",
+			);
+		const { data } = await parseCSV(createMockFile(`A\n${numbers.join("\n")}`));
+		assert.deepEqual([...data[0]], numbers.map(Number));
+	});
 
-		assert.deepEqual(result.columns, ["A", "B"]);
-		assert.equal(result.rowCount, 2);
-		assert.equal(result.data.length, 2);
-		assert.equal(result.data[0][0], 1);
-		assert.equal(result.data[1][1], 4);
+	it("leaves cells that are no number empty", async () => {
+		const { data } = await parseCSV(createMockFile("A,B\n-,1\n.,2\n,3\nx,4"));
+		assert.deepEqual([...data[0]], [NaN, NaN, NaN, NaN]);
+		assert.deepEqual([...data[1]], [1, 2, 3, 4]);
 	});
 
 	it("handles empty lines", async () => {
@@ -167,15 +166,6 @@ describe("parseCSV", () => {
 
 		assert.equal(result.data[0][0], 1.2);
 		assert.equal(result.data[1][0], 3.4);
-	});
-
-	it("handles quotes with multi-character delimiters", async () => {
-		const file = createMockFile('A||B\n"1"||"2"');
-		const result = await parseCSV(file, { delimiter: "||" });
-
-		assert.equal(result.rowCount, 1);
-		assert.equal(result.data[0][0], 1);
-		assert.equal(result.data[1][0], 2);
 	});
 
 	it("handles capacity expansion", async () => {

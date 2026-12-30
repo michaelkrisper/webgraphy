@@ -22,6 +22,8 @@
 	}
 	&::backdrop {
 		background: rgba(0, 0, 0, 0.5);
+		/* Redone for every frame while anything on the page moves. A spinner in
+		 * the dialog made importing 1M rows take 1.4 s instead of 0.9 s. */
 		backdrop-filter: blur(6px);
 	}
 }
@@ -125,22 +127,6 @@
 	font-size: 14px;
 	background: var(--bg);
 	color: var(--text-color);
-}
-.calc-spinner {
-	width: 16px;
-	height: 16px;
-	border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
-	border-top-color: currentColor;
-}
-@media (prefers-reduced-motion: no-preference) {
-	.calc-spinner {
-		animation: calc-spin 1s linear infinite;
-	}
-}
-@keyframes calc-spin {
-	to {
-		transform: rotate(360deg);
-	}
 }
 
 /* ── Help ──────────────────────────────────────── */
