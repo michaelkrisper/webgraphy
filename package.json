@@ -29,7 +29,7 @@
 		"eslint": "^10.17.0",
 		"globals": "^17.15.1",
 		"typescript": "^6.0.3",
-		"typescript-eslint": "^8.77.0"
+		"typescript-eslint": "^8.79.0"
 	},
 	"overrides": {
 		"minimatch": "^11.0.31"
